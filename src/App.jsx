@@ -294,12 +294,12 @@ export default function App() {
   const [activities, setActivities] = useState([])
   const [modal, setModal] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [messagesOpen, setMessagesOpen] = useState(() => new URLSearchParams(window.location.search).get('messages') === '1')
+  const [messagesOpen, setMessagesOpen] = useState(false)
+  const [pendingMessages, setPendingMessages] = useState(() => new URLSearchParams(window.location.search).get('messages') === '1')
   const [deleteMode, setDeleteMode] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(Boolean(supabase))
   const refreshVersion = useRef(0)
-  const pendingMessages = useRef(new URLSearchParams(window.location.search).get('messages') === '1')
   const user = session?.user
   const role = parentRole(user, adminEmail, mammaEmail)
   const admin = role === 'pappa'
@@ -307,15 +307,27 @@ export default function App() {
   const push = usePushNotifications(user, role)
   useEffect(() => { setDeleteMode(false) }, [user?.id, role, messagesOpen])
   useEffect(() => {
-    if (role && pendingMessages.current) {
-      pendingMessages.current = false
+    const worker = navigator.serviceWorker
+    if (!worker) return
+    const onMessage = event => {
+      if (event.data?.type === 'OPEN_MESSAGES') setPendingMessages(true)
+    }
+    worker.addEventListener('message', onMessage)
+    return () => worker.removeEventListener('message', onMessage)
+  }, [])
+  useEffect(() => {
+    if (role && pendingMessages) {
+      setPendingMessages(false)
       setSettingsOpen(false)
+      setModal(null)
       setMessagesOpen(true)
       const url = new URL(window.location.href)
-      url.searchParams.delete('messages')
-      window.history.replaceState(window.history.state, '', url)
+      if (url.searchParams.get('messages') === '1') {
+        url.searchParams.delete('messages')
+        window.history.replaceState(window.history.state, '', url)
+      }
     }
-  }, [role])
+  }, [role, pendingMessages])
   const refresh = useCallback(async () => {
     if (!supabase) return
     const version = ++refreshVersion.current
