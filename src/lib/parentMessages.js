@@ -1,8 +1,9 @@
-export function isAdmin(user, adminEmail) {
-  if (!user) return false
-  const configuredEmail = adminEmail?.trim().toLowerCase()
-  return user.app_metadata?.role === 'admin' || user.user_metadata?.role === 'admin' ||
-    Boolean(configuredEmail && user.email?.toLowerCase() === configuredEmail)
+export function parentRole(user, adminEmail, mammaEmail) {
+  const email = user?.email?.trim().toLowerCase()
+  if (!email) return null
+  if (email === adminEmail.trim().toLowerCase()) return 'pappa'
+  if (email === mammaEmail.trim().toLowerCase()) return 'mamma'
+  return null
 }
 
 export function hasUnreadMessages(messages, role) {
