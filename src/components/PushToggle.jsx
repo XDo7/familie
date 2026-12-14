@@ -65,7 +65,7 @@ export function usePushNotifications(user, role) {
       } else {
         const permission = await Notification.requestPermission()
         if (permission !== 'granted') throw new Error('Gi tillatelse til varsler i nettleserens innstillinger.')
-        await navigator.serviceWorker.register('/sw.js')
+        await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
         const registration = await navigator.serviceWorker.ready
         await savePushSubscription(supabase, registration, user.id, role, publicKey)
         setActive(true)

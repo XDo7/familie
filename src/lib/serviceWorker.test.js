@@ -28,23 +28,53 @@ test('push displays the incoming message and target', async () => {
   assert.equal(shown[0][1].renotify, true)
 })
 
-test('notification click focuses an existing app window or opens a safe URL', async () => {
+test('notification click navigates, messages and focuses an existing same-origin window', async () => {
   const calls = []
-  const client = { url: 'https://visitation.example/', navigate: async url => calls.push(['navigate', url]), focus: async () => calls.push(['focus']) }
-  for (const existing of [true, false]) {
+  const client = {
+    url: 'https://visitation.example/',
+    navigate: async url => { calls.push(['navigate', url]); return client },
+    postMessage: message => calls.push(['message', message.type]),
+    focus: async () => calls.push(['focus']),
+  }
+  const { listeners } = await worker({
+    matchAll: async options => {
+      calls.push(['matchAll', options.type, options.includeUncontrolled])
+      return [{ url: 'https://other.example/' }, client]
+    },
+  })
+  let task
+  listeners.notificationclick({
+    notification: { close: () => calls.push(['close']), data: { url: '/?messages=1' } },
+    waitUntil: value => { task = value },
+  })
+  await task
+  assert.deepEqual(calls, [
+    ['close'], ['matchAll', 'window', true], ['navigate', 'https://visitation.example/?messages=1'],
+    ['message', 'OPEN_MESSAGES'], ['focus'],
+  ])
+})
+
+test('notification click opens the mailbox when no app window exists', async () => {
+  for (const data of [undefined, { url: 'https://other.example/' }, { url: '/?messages=1' }]) {
+    const calls = []
     const { listeners } = await worker({
-      matchAll: async () => existing ? [client] : [],
-      openWindow: async url => calls.push(['open', url]),
+      matchAll: async () => [{ url: 'https://other.example/' }],
+      openWindow: async url => calls.push(url),
     })
     let task
     listeners.notificationclick({
-      notification: { close: () => calls.push(['close']), data: { url: existing ? '/?messages=1' : 'https://other.example/' } },
+      notification: { close() {}, data },
       waitUntil: value => { task = value },
     })
     await task
+    assert.deepEqual(calls, ['https://visitation.example/?messages=1'])
   }
-  assert.deepEqual(calls, [
-    ['close'], ['navigate', 'https://visitation.example/?messages=1'], ['focus'],
-    ['close'], ['open', 'https://visitation.example/'],
-  ])
+})
+
+test('notifications without a URL default to the mailbox', async () => {
+  const { listeners, shown } = await worker()
+  let task
+  listeners.push({ data: { json: () => ({ title: 'Ny melding' }) }, waitUntil: value => { task = value } })
+  await task
+  assert.equal(shown[0][1].data.url, '/?messages=1')
 })
