@@ -297,6 +297,7 @@ export default function App() {
   const [messagesOpen, setMessagesOpen] = useState(false)
   const [pendingMessages, setPendingMessages] = useState(() => new URLSearchParams(window.location.search).get('messages') === '1')
   const [deleteMode, setDeleteMode] = useState(false)
+  const [dayCardVersion, setDayCardVersion] = useState(0)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(Boolean(supabase))
   const refreshVersion = useRef(0)
@@ -420,11 +421,22 @@ export default function App() {
     setMonth(nextMonth)
     setSelectedDate(dateKey(nextMonth))
   }
+  function goToToday() {
+    const now = new Date()
+    setSettingsOpen(false)
+    setMessagesOpen(false)
+    setPendingMessages(false)
+    setDeleteMode(false)
+    setModal(null)
+    setMonth(new Date(now.getFullYear(), now.getMonth(), 1))
+    setSelectedDate(dateKey(now))
+    setDayCardVersion(version => version + 1)
+  }
   if (!unlocked) return <PinScreen onUnlock={() => setUnlocked(true)} />
   return <main className={`app-shell${messagesOpen && role ? ' chat-open' : ''}`}>
     <header className="header">
       <div className="header-main">
-        <div className="header-brand"><AppLogo size={40} /><h1>VISITATION</h1></div>
+        <h1><button type="button" className="header-brand active:opacity-80 transition-opacity cursor-pointer" aria-label="Gå til dagens dato i kalenderen" onClick={goToToday}><AppLogo size={40} /><span>VISITATION</span></button></h1>
         <span className="header-divider" aria-hidden="true" />
         <h2 className="header-title">{messagesOpen && role ? 'Meldinger' : settingsOpen ? 'Settings' : 'Vår kalender'}<span>.</span></h2>
       </div>
@@ -456,7 +468,7 @@ export default function App() {
       <p className="hint rotation-hint">Prikken på feriedager viser lagret grunnplan: grønn for Pappa/byttedag, gul for Mamma. Turkis prikk viser aktivitet. Rød kant viser helligdag.</p>
       {loading && <p className="hint">Henter kalender …</p>}
     </section>
-    <DayCard key={`${selectedDate}-${admin}`} date={selectedDate} day={days[selectedDate]} holiday={holidays.get(selectedDate)} vacation={vacationForDate(vacations, selectedDate)} activities={activitiesForDate(activities, selectedDate)} admin={admin} onSave={saveDay} />
+    <DayCard key={`${selectedDate}-${admin}-${dayCardVersion}`} date={selectedDate} day={days[selectedDate]} holiday={holidays.get(selectedDate)} vacation={vacationForDate(vacations, selectedDate)} activities={activitiesForDate(activities, selectedDate)} admin={admin} onSave={saveDay} />
     <div className="accordions"><details><summary><span><strong>Kommende byttedager, ferier &amp; notater</strong><small>Det som skjer fremover</small></span><ChevronDown size={20} /></summary><div className="details-content">{upcoming.length ? upcoming.map(item => <div className="upcoming" key={item.key}>
       <strong>{item.vacation ? <>{shortDateFormat.format(parseDate(item.vacation.start_date))}{item.vacation.start_date !== item.vacation.end_date && <> – {shortDateFormat.format(parseDate(item.vacation.end_date))}</>}</> : dateFormat.format(parseDate(item.date))}</strong>
       <span className="upcoming-badge">{item.badge}</span>
