@@ -1,17 +1,15 @@
 import { baseRotationStatus } from '../lib/annualSchedule.js'
-import { vacationForDate } from '../lib/overlays.js'
+import { resolveDayStatus } from './swapOverrides.js'
 
 const swapStatuses = new Set(['pappa_mamma', 'mamma_pappa', 'dad_to_mom', 'mom_to_dad'])
 const dayMs = 86400000
 
-export function isPackingSwapDate(date, visitationDays, rotationFallback = baseRotationStatus, vacations = []) {
-  if (vacationForDate(vacations, date)) return false
-  const status = visitationDays[date]?.status
-  return swapStatuses.has(status && status !== 'none' ? status : rotationFallback(date))
+export function isPackingSwapDate(date, visitationDays, rotationFallback = baseRotationStatus, vacations = [], dayOverrides = {}) {
+  return swapStatuses.has(resolveDayStatus(date, { visitationDays, vacations, dayOverrides, rotationFallback }))
 }
 
-export function getChecklistTargetDate({ selectedDate, today, visitationDays, rotationFallback = baseRotationStatus, vacations = [] }) {
-  const isSwap = date => isPackingSwapDate(date, visitationDays, rotationFallback, vacations)
+export function getChecklistTargetDate({ selectedDate, today, visitationDays, rotationFallback = baseRotationStatus, vacations = [], dayOverrides = {} }) {
+  const isSwap = date => isPackingSwapDate(date, visitationDays, rotationFallback, vacations, dayOverrides)
   if (isSwap(selectedDate)) return selectedDate
   const start = Date.parse(`${today}T00:00:00Z`)
   for (let offset = 0; offset <= 60; offset++) {

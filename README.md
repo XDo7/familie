@@ -32,9 +32,13 @@ Kjør deretter `supabase/messages-editing-migration.sql` for redigering og tilga
 
 Kjør til slutt `supabase/messages-admin-delete-migration.sql` for å la Pappa slette meldinger fra begge foreldre. Kjør denne på nytt etter eventuell gjenkjøring av `messages-editing-migration.sql`.
 
+Kjør også `supabase/swaps-and-handover-migration.sql` for dagsbytter, henting og levering. Denne migrasjonen bruker foreldreadressene `xdoseven@gmail.com` og `mamma@visitation.local`; konfigurer tilsvarende `VITE_ADMIN_EMAIL` og `VITE_MAMMA_EMAIL`. Bare mottakeren kan svare på en forespørsel, og godkjenning lagrer svaret og dagsbyttet samlet.
+
 **Viktig om tilgang:** Visitation-PIN er kun en lokal bekvemmelighetslås, ikke beskyttelse av data. Vite-variablene er offentlige, og alle med prosjektets offentlige nøkkel kan lese kalenderen og notatene direkte via Supabase. Alle autentiserte kontoer kan lese meldinger, men bare de konfigurerte foreldrekontoene kan endre dem. Deaktiver offentlig registrering i Supabase Auth og opprett bare de betrodde foreldrekontoene. Ikke lagre sensitive opplysninger. Bruk aldri en service-role-nøkkel i klienten. Eksisterende egendefinerte, mer åpne RLS-policyer må også fjernes, siden Supabase kombinerer tillatende policyer.
 
-Begge foreldrene kan åpne Meldinger fra konvolutten, sende og redigere egne meldinger og reagere på innkommende meldinger. Mamma kan logge ut fra Meldinger, mens Pappa logger ut fra Innstillinger. Pappa kan velge «Rediger» i Meldinger for å slette meldinger fra begge foreldre. Samtalen beholder de 100 nyeste meldingene. Endringer synkroniseres via Supabase Realtime og innkommende meldinger markeres som lest når visningen er åpen. Mamma har ellers bare lesetilgang til kalenderen.
+Begge foreldrene kan åpne Meldinger fra konvolutten, sende og redigere egne meldinger og reagere på innkommende meldinger. Mamma kan logge ut fra Meldinger, mens Pappa logger ut fra Innstillinger. Pappa kan velge «Rediger» i Meldinger for å slette meldinger fra begge foreldre. Samtalen beholder de 100 nyeste meldingene. Endringer synkroniseres via Supabase Realtime og innkommende meldinger markeres som lest når visningen er åpen. Mamma har ellers bare lesetilgang til grunnkalenderen.
+
+I Meldinger kan foreldrene foreslå et dagsbytte og mottakeren godta eller avslå. Godtatte bytter ligger oppå grunnplanen uten å endre lagrede dager eller turnusen; ferie har fortsatt prioritet. Pappa kan fjerne dagsbyttet fra dagskortet. På byttedager kan begge foreldrene lagre henting og levering i dagskortet. Disse opplysningene kan leses av alle med prosjektets offentlige nøkkel, også uten innlogging. Kalenderens prikk viser grunnplanen under et dagsbytte.
 
 ### Pushvarsler for meldinger
 
@@ -54,13 +58,13 @@ Administrator åpner og lukker Innstillinger med tannhjulet i toppteksten. Seksj
 
 Under Backup kan administrator laste ned eller importere en JSON-sikkerhetskopi, eller lagre og gjenopprette ett øyeblikksbilde i skyen. Gjenoppretting overskriver oppføringer med samme dato eller ID, men sletter ikke andre oppføringer. Gjenopprettingen skjer tabellvis; ved en feil kan noen tabeller allerede være endret. Oppbevar JSON-filer trygt: de inneholder kalenderdata og notater.
 
-Reset Options kan slette alle lagrede dager og notater mens den lagrede 6-ukers turnusen beholdes, eller i tillegg slette alle ferier og aktiviteter. Turnusen og cloud backup beholdes ved begge nullstillingene.
+Backup omfatter ikke bytteforespørsler, dagsbytter eller henting og levering. Reset Options kan slette alle lagrede dager og notater mens den lagrede 6-ukers turnusen beholdes, eller i tillegg slette alle ferier og aktiviteter. Turnusen, cloud backup, dagsbytter og henting og levering beholdes ved begge nullstillingene.
 
 Trykk på en dato for å se status og notat i kortet under kalenderen. Administrator kan også redigere den valgte dagen direkte i kortet.
 
 Pakkelisten i dagskortet gjelder valgt byttedag, eller neste byttedag fra i dag når en annen dag er valgt. Alle kan legge til og slette ulåste ting for denne dagen. Pappa kan låse ting for alle byttedager eller låse dem opp igjen for den valgte dagen; bare Pappa kan slette låste ting. Hver byttedag har egne avkryssinger, også for låste ting. Sletting fjerner tingens tidligere avkryssinger. Alle med prosjektets offentlige Supabase-nøkkel kan lese og endre ulåste ting og avkryssinger, også uten PIN; PIN beskytter ikke databasetilgang.
 
-Øverst i dagskortet viser «Hos hvem i dag?» alltid dagens lokale samvær og neste bytte eller feriestart innen 180 dager, uavhengig av valgt dato. Ferie overstyrer lagret dagvalg, og manglende dagvalg følger den faste seksukersturnusen. Byttedager som dekkes av ferie vises ikke som kommende bytter.
+Øverst i dagskortet viser «Hos hvem i dag?» alltid dagens lokale samvær og neste bytte eller feriestart innen 180 dager, uavhengig av valgt dato. Ferie overstyrer dagsbytte, som overstyrer lagret dagvalg; manglende dagvalg følger den faste seksukersturnusen. Byttedager som dekkes av ferie eller dagsbytte vises ikke som kommende bytter.
 
 Trykk på logoen eller VISITATION i toppteksten for å gå tilbake til kalenderen og velge dagens lokale dato. Åpen redigering lukkes.
 

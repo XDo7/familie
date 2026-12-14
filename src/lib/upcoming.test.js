@@ -5,6 +5,13 @@ import { isGenericScheduleNote, upcomingItems } from './upcoming.js'
 
 const byDate = rows => Object.fromEntries(rows.map(row => [row.date, row]))
 
+test('an override prevents an underlying swap from being presented as upcoming', () => {
+  const days = { '2027-01-05': { status: 'mamma_pappa', note: 'Hentes tidligere' } }
+  const overrides = { '2027-01-05': { override_status: 'mamma' } }
+  assert.equal(upcomingItems(days, [], [], '2027-01-01', overrides).find(item => item.date === '2027-01-05').badge, 'Notat')
+  assert.equal(upcomingItems(days, [], [], '2027-01-01').find(item => item.date === '2027-01-05').badge, 'Byttedag M → P')
+})
+
 test('excludes routine generated days but keeps special swaps and required dates', () => {
   const rows = generateAnnualSchedule(2027)
   const items = upcomingItems(byDate(rows), [], [], '2027-01-01')

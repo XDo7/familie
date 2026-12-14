@@ -1,21 +1,18 @@
 import { baseRotationStatus } from './annualSchedule.js'
-import { vacationForDate } from './overlays.js'
+import { resolveDayStatus } from '../utils/swapOverrides.js'
 
 const DAY = 86400000
 const swapText = {
   pappa_mamma: 'Byttedag i dag (Pappa → Mamma)',
   mamma_pappa: 'Byttedag i dag (Mamma → Pappa)',
+  dad_to_mom: 'Byttedag i dag (Pappa → Mamma)',
+  mom_to_dad: 'Byttedag i dag (Mamma → Pappa)',
 }
 const weekdayFormat = new Intl.DateTimeFormat('nb-NO', { weekday: 'long', timeZone: 'UTC' })
 const dateFormat = new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 
-export function getTodayStaySummary({ today, visitationDays, vacations, rotationFallback = baseRotationStatus }) {
-  const statusForDate = date => {
-    const vacation = vacationForDate(vacations, date)
-    if (vacation) return `${vacation.parent}_ferie`
-    const status = visitationDays[date]?.status
-    return status && status !== 'none' ? status : rotationFallback(date)
-  }
+export function getTodayStaySummary({ today, visitationDays, vacations, dayOverrides = {}, rotationFallback = baseRotationStatus }) {
+  const statusForDate = date => resolveDayStatus(date, { visitationDays, vacations, dayOverrides, rotationFallback })
   const status = statusForDate(today)
   const text = swapText[status] || `I dag er du hos ${status.startsWith('pappa') ? 'Pappa' : 'Mamma'}${status.endsWith('_ferie') ? ' (ferie)' : ''}`
   const start = Date.parse(`${today}T00:00:00Z`)

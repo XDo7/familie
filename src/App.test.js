@@ -2,17 +2,18 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { act, createElement } from 'react'
-import { createRoot } from 'react-dom/client'
 import { createServer } from 'vite'
 
 let server
 let dom
 let App
+let createRoot
 let authChange
 let rowsByTable = {}
 
 before(async () => {
   process.env.TZ = 'Europe/Oslo'
+  process.env.VITE_ADMIN_EMAIL = 'xdoseven@gmail.com'
   dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' })
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator })
   globalThis.window = dom.window
@@ -21,6 +22,7 @@ before(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   dom.window.HTMLElement.prototype.scrollTo = () => {}
   localStorage.setItem('familie-pin', '1234')
+  ;({ createRoot } = await import('react-dom/client'))
 
   const query = {
     select() { return this }, order() { return this }, limit() { return this },
@@ -31,7 +33,7 @@ before(async () => {
   const channel = { on() { return this }, subscribe() { return this } }
   globalThis.testSupabase = {
     auth: {
-      getSession: async () => ({ data: { session: { user: { id: 'admin', email: 'pappa@visitation.local' } } }, error: null }),
+      getSession: async () => ({ data: { session: { user: { id: 'admin', email: 'xdoseven@gmail.com' } } }, error: null }),
       onAuthStateChange(callback) { authChange = callback; return { data: { subscription: { unsubscribe() {} } } } },
     },
     from(table) {
@@ -61,6 +63,7 @@ test('birthday marker coexists with vacation, activity and note', async t => {
   rowsByTable = {
     visitation_days: [{ date: '2027-01-22', status: 'mamma_pappa', note: 'Ta med gave' }],
     vacations: [{ id: 'v', start_date: '2027-01-22', end_date: '2027-01-22', parent: 'pappa', created_at: '2027-01-01' }],
+    day_overrides: [{ date: '2027-01-22', override_status: 'mamma' }],
     activities: [{ id: 'a', title: 'Svømming', schedule_type: 'single', specific_date: '2027-01-22' }],
   }
   const root = createRoot(document.getElementById('root'))
@@ -75,6 +78,7 @@ test('birthday marker coexists with vacation, activity and note', async t => {
     const card = document.querySelector('.day-card')
     assert.match(card.textContent, /Byttedag/)
     assert.match(card.textContent, /Ferie hos Pappa/)
+    assert.match(card.textContent, /Dagsbytte: Mamma \(overstyres av ferie\)/)
     assert.match(card.textContent, /Svømming/)
     assert.match(card.textContent, /Ta med gave/)
     assert.match(card.querySelector('.birthday-badge').textContent, /Bursdag/)
@@ -117,11 +121,106 @@ test('swap labels and directions remain separate with or without indicators', as
   }
 })
 
+test('day overrides show the underlying schedule and saved logistics stay visible to viewers and parents', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-22T12:00:00Z') })
+  rowsByTable = {
+    visitation_days: [{ date: '2027-01-22', status: 'mamma_pappa', note: 'Opprinnelig' }],
+    day_overrides: [{ date: '2027-01-22', override_status: 'mamma' }],
+    handover_logistics: [{ swap_date: '2027-01-22', pickup_text: 'SFO kl. 15.30', dropoff_text: 'Skole kl. 08.15' }],
+  }
+  const root = createRoot(document.getElementById('root'))
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    const tile = document.querySelector('.selected-day')
+    assert.ok(tile.classList.contains('mamma'))
+    assert.ok(tile.querySelector('.rotation-dot.pappa'))
+    assert.match(tile.getAttribute('aria-label'), /grunnplan: Byttedag/)
+    assert.match(document.querySelector('.day-card').textContent, /Dagsbytte: Mamma/)
+    assert.match(document.querySelector('.handover-logistics').textContent, /Henting: SFO kl. 15.30/)
+    assert.match(document.querySelector('.handover-logistics').textContent, /Levering: Skole kl. 08.15/)
+    await act(async () => { authChange('SIGNED_OUT', null) })
+    assert.ok(document.querySelector('.handover-logistics'))
+    assert.doesNotMatch(document.querySelector('.handover-logistics').textContent, /Rediger/)
+    await act(async () => { authChange('SIGNED_IN', { user: { id: 'mom', email: 'mamma@visitation.local' } }) })
+    assert.match(document.querySelector('.handover-logistics').textContent, /Rediger henting og levering/)
+  } finally {
+    await act(async () => { root.unmount() })
+    rowsByTable = {}
+  }
+})
+
+test('a parent can save handover logistics on a rotation swap day', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-21T12:00:00Z') })
+  rowsByTable = {}
+  const originalFrom = globalThis.testSupabase.from
+  let saved
+  globalThis.testSupabase.from = table => {
+    const query = originalFrom(table)
+    if (table === 'handover_logistics') query.upsert = async row => { saved = row; return { error: null } }
+    return query
+  }
+  const root = createRoot(document.getElementById('root'))
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    await act(async () => { authChange('SIGNED_IN', { user: { id: 'mom', email: 'mamma@visitation.local' } }) })
+    await act(async () => { [...document.querySelectorAll('.handover-logistics button')].find(button => button.textContent.includes('Rediger')).click() })
+    const [pickup, dropoff] = document.querySelectorAll('.handover-logistics input')
+    await act(async () => {
+      for (const [input, value] of [[pickup, ' SFO kl. 15.30 '], [dropoff, ' Skole kl. 08.15 ']]) {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(input, value)
+        input.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+      }
+    })
+
+    await act(async () => { document.querySelector('.handover-logistics form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })) })
+    assert.equal(saved.swap_date, '2026-12-21')
+    assert.equal(saved.pickup_text, 'SFO kl. 15.30')
+    assert.equal(saved.dropoff_text, 'Skole kl. 08.15')
+    assert.match(document.querySelector('.handover-logistics').textContent, /Henting: SFO kl. 15.30/)
+  } finally {
+    globalThis.testSupabase.from = originalFrom
+    await act(async () => { root.unmount() })
+  }
+})
+
+test('Pappa removes an override and immediately restores the saved day', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-22T12:00:00Z') })
+  rowsByTable = {
+    visitation_days: [{ date: '2027-01-22', status: 'pappa', note: 'Opprinnelig' }],
+    day_overrides: [{ date: '2027-01-22', override_status: 'mamma' }],
+  }
+  const originalFrom = globalThis.testSupabase.from
+  globalThis.testSupabase.from = table => {
+    const query = originalFrom(table)
+    if (table === 'day_overrides') query.delete = () => ({
+      eq(_key, date) { return { select() { return { maybeSingle: async () => {
+        rowsByTable.day_overrides = rowsByTable.day_overrides.filter(row => row.date !== date)
+        return { data: { date }, error: null }
+      } } } } },
+    })
+    return query
+  }
+  const root = createRoot(document.getElementById('root'))
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    assert.ok(document.querySelector('.selected-day.mamma'))
+    await act(async () => { [...document.querySelectorAll('button')].find(button => button.textContent === 'Fjern dagsbytte').click() })
+    assert.ok(document.querySelector('.selected-day.pappa'))
+    assert.equal(document.querySelector('.selected-day .rotation-dot'), null)
+    assert.equal(rowsByTable.visitation_days[0].note, 'Opprinnelig')
+  } finally {
+    globalThis.testSupabase.from = originalFrom
+    await act(async () => { root.unmount() })
+    rowsByTable = {}
+  }
+})
+
 after(async () => {
   await server?.close()
   dom?.window.close()
   delete globalThis.testSupabase
   delete globalThis.IS_REACT_ACT_ENVIRONMENT
+  delete process.env.VITE_ADMIN_EMAIL
 })
 
 test('brand returns every view to local today and clears editing', async t => {
