@@ -93,6 +93,35 @@ test('birthday marker coexists with vacation, activity and note', async t => {
   }
 })
 
+test('calendar legend starts collapsed and toggles all legend content', async () => {
+  const root = createRoot(document.getElementById('root'))
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    const toggle = document.querySelector('.legend-toggle')
+    const body = document.getElementById(toggle.getAttribute('aria-controls'))
+    assert.equal(toggle.type, 'button')
+    assert.equal(toggle.textContent, 'Tegnforklaring')
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+    assert.equal(body.hidden, true)
+    assert.ok(toggle.querySelector('.lucide-chevron-down'))
+    assert.deepEqual([...body.querySelectorAll('.legend span')].map(item => item.textContent), ['Pappa', 'Mamma', 'Byttedag', 'Ferie (Pappa)', 'Ferie (Mamma)'])
+    assert.match(body.querySelector('.rotation-hint').textContent, /Prikken på ferie- og byttedager.*Rød kant viser helligdag\./)
+
+    await act(async () => { toggle.click() })
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true')
+    assert.equal(body.hidden, false)
+    assert.ok(toggle.querySelector('.lucide-chevron-up'))
+
+    await act(async () => { toggle.click() })
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+    assert.equal(body.hidden, true)
+    assert.ok(toggle.querySelector('.lucide-chevron-down'))
+  } finally {
+    await act(async () => { root.unmount() })
+    rowsByTable = {}
+  }
+})
+
 test('selected day details start open and can be collapsed without losing edits', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-20T12:00:00Z') })
   rowsByTable = { visitation_days: [{ date: '2026-12-20', status: 'pappa', note: 'Husk jakke' }] }

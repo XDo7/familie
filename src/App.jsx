@@ -333,6 +333,7 @@ export default function App() {
   const [logistics, setLogistics] = useState({})
   const [modal, setModal] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [legendOpen, setLegendOpen] = useState(false)
   const [messagesOpen, setMessagesOpen] = useState(false)
   const [pendingMessages, setPendingMessages] = useState(() => new URLSearchParams(window.location.search).get('messages') === '1')
   const [deleteMode, setDeleteMode] = useState(false)
@@ -530,9 +531,15 @@ export default function App() {
         const baseColor = base === 'mamma' || base === 'mamma_ferie' ? 'mamma' : base === 'pappa' || base === 'pappa_ferie' || isSwapStatus(base) ? 'pappa' : null
         return <button key={key} className={`day-tile ${status} ${holiday ? 'holiday' : ''} ${key === today ? 'today' : ''} ${key === selectedDate ? 'selected-day' : ''}`} onClick={() => setSelectedDate(key)} aria-pressed={key === selectedDate} aria-label={`${dateFormat.format(date)}, ${isSwap ? `byttedag ${labels[status]}` : labels[status]}${specialDay ? `, ${specialDay.label}` : ''}${holiday ? `, helligdag: ${holiday}` : ''}${baseColor ? `, grunnplan: ${statusLabels[base]}` : ''}${day?.note ? ', har notat' : ''}${dayActivities.length ? `, ${dayActivities.length} ${dayActivities.length === 1 ? 'aktivitet' : 'aktiviteter'}` : ''}`}><span className="day-number">{date.getDate()}</span>{specialDay && <Cake className="birthday-icon" aria-hidden="true" />}{status !== 'none' && <span className="day-label">{isSwap ? 'Byttedag' : isVacation ? 'Ferie' : labels[status]}</span>}{isSwap && <span className="day-direction">{labels[status]}</span>}{baseColor && <span className={`rotation-dot ${baseColor}`} />}{dayActivities.length > 0 && <span className="activity-dot" />}</button>
       })}</div>
-      <div className="legend"><span><i className="dot pappa" />Pappa</span><span><i className="dot mamma" />Mamma</span><span><i className="dot pappa_mamma" />Byttedag</span><span><i className="dot pappa_ferie" />Ferie (Pappa)</span><span><i className="dot mamma_ferie" />Ferie (Mamma)</span></div>
-      <p className="hint rotation-hint">Prikken på ferie- og byttedager med dagsbytte viser grunnplan: grønn for Pappa/byttedag, gul for Mamma. Turkis prikk viser aktivitet. Rød kant viser helligdag.</p>
       {loading && <p className="hint">Henter kalender …</p>}
+      <button type="button" className="legend-toggle" aria-expanded={legendOpen} aria-controls="calendar-legend" onClick={() => setLegendOpen(open => !open)}>
+        <span>Tegnforklaring</span>
+        {legendOpen ? <ChevronUp size={20} aria-hidden="true" /> : <ChevronDown size={20} aria-hidden="true" />}
+      </button>
+      <div id="calendar-legend" hidden={!legendOpen}>
+        <div className="legend"><span><i className="dot pappa" />Pappa</span><span><i className="dot mamma" />Mamma</span><span><i className="dot pappa_mamma" />Byttedag</span><span><i className="dot pappa_ferie" />Ferie (Pappa)</span><span><i className="dot mamma_ferie" />Ferie (Mamma)</span></div>
+        <p className="hint rotation-hint">Prikken på ferie- og byttedager med dagsbytte viser grunnplan: grønn for Pappa/byttedag, gul for Mamma. Turkis prikk viser aktivitet. Rød kant viser helligdag.</p>
+      </div>
     </section>
     <DayCard key={`${selectedDate}-${role}-${dayCardVersion}`} date={selectedDate} day={days[selectedDate]} holiday={holidays.get(selectedDate)} vacation={vacationForDate(vacations, selectedDate)} override={dayOverrides[selectedDate]} effectiveStatus={resolveDayStatus(selectedDate, { vacations, dayOverrides, visitationDays: days })} activities={activitiesForDate(activities, selectedDate)} admin={admin} role={role} onSave={saveDay} onRemoveOverride={removeOverride} logistics={logistics[selectedDate]} onLogisticsSaved={row => setLogistics(rows => ({ ...rows, [row.swap_date]: row }))} staySummary={staySummary} packingTarget={getChecklistTargetDate({ selectedDate, today, visitationDays: days, vacations, dayOverrides })} selectedIsSwap={isPackingSwapDate(selectedDate, days, undefined, vacations, dayOverrides)} isPackingAdmin={admin && user?.email?.toLowerCase() === 'xdoseven@gmail.com'} />
     <div className="accordions"><details><summary><span><strong>Kommende byttedager, ferier &amp; notater</strong><small>Det som skjer fremover</small></span><ChevronDown size={20} /></summary><div className="details-content">{upcoming.length ? upcoming.map(item => <div className="upcoming" key={item.key}>
