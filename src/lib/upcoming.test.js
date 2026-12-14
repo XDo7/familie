@@ -41,34 +41,46 @@ test('keeps custom weekend notes, special swaps and special dates without stored
   assert.deepEqual(items.map(item => [item.date, item.badge]), [
     ['2027-01-02', 'Notat'], ['2027-01-04', 'Byttedag P → M'], ['2027-01-05', 'Byttedag M → P'],
     ['2027-04-01', 'Høytid'], ['2027-12-24', 'Høytid'], ['2027-12-31', 'Høytid'],
+    ['2028-04-01', 'Høytid'], ['2028-12-24', 'Høytid'], ['2028-12-31', 'Høytid'],
   ])
 })
 
-test('lists each ongoing or upcoming vacation once and only single activities within 12 months', () => {
+test('lists each ongoing or upcoming vacation once and only single activities through next year', () => {
   const vacations = [
     { id: 'ongoing', start_date: '2027-01-01', end_date: '2027-01-12', parent: 'pappa' },
     { id: 'future', start_date: '2027-07-10', end_date: '2027-07-24', parent: 'mamma' },
     { id: 'past', start_date: '2026-12-01', end_date: '2027-01-09', parent: 'pappa' },
-    { id: 'late', start_date: '2028-01-10', end_date: '2028-01-15', parent: 'pappa' },
+    { id: 'next-year', start_date: '2028-01-10', end_date: '2028-01-15', parent: 'pappa' },
+    { id: 'boundary', start_date: '2028-12-31', end_date: '2029-01-02', parent: 'pappa' },
+    { id: 'late', start_date: '2029-01-01', end_date: '2029-01-02', parent: 'pappa' },
   ]
   const activities = [
     { id: 'single', schedule_type: 'single', specific_date: '2027-01-11' },
     { id: 'weekly', schedule_type: 'weekly', day_of_week: 1 },
-    { id: 'late', schedule_type: 'single', specific_date: '2028-01-10' },
+    { id: 'next-year', schedule_type: 'single', specific_date: '2028-01-10' },
+    { id: 'boundary', schedule_type: 'single', specific_date: '2028-12-31' },
+    { id: 'late', schedule_type: 'single', specific_date: '2029-01-01' },
   ]
   const items = upcomingItems({}, vacations, activities, '2027-01-10')
-  assert.deepEqual(items.filter(item => item.vacation).map(item => item.vacation.id), ['ongoing', 'future'])
-  assert.deepEqual(items.filter(item => item.activity).map(item => item.activity.id), ['single'])
+  assert.deepEqual(items.filter(item => item.vacation).map(item => item.vacation.id), ['ongoing', 'future', 'next-year', 'boundary'])
+  assert.deepEqual(items.filter(item => item.activity).map(item => item.activity.id), ['single', 'next-year', 'boundary'])
 })
 
-test('sorts all types before applying the 20-item cap and handles leap days', () => {
+test('sorts all matching items without a count cap through December 31 of next year', () => {
   const activities = Array.from({ length: 25 }, (_, index) => ({
     id: `${index}`, schedule_type: 'single', specific_date: `2028-03-${String(index + 1).padStart(2, '0')}`,
   })).reverse()
-  activities.push({ id: 'boundary', schedule_type: 'single', specific_date: '2029-02-28' })
-  const items = upcomingItems({}, [], activities, '2028-02-29')
-  assert.equal(items.length, 20)
-  assert.equal(items[0].date, '2028-03-01')
-  assert.equal(items.at(-1).date, '2028-03-20')
-  assert.ok(!upcomingItems({}, [], [activities.at(-1)], '2028-02-29').some(item => item.activity))
+  const days = byDate([
+    { date: '2028-02-28', note: 'Past note' },
+    { date: '2028-02-29', note: 'Today' },
+    { date: '2029-12-31', note: 'End of range' },
+    { date: '2030-01-01', note: 'Outside range' },
+  ])
+  const items = upcomingItems(days, [], activities, '2028-02-29')
+  assert.equal(items.filter(item => item.activity).length, 25)
+  assert.equal(items[0].date, '2028-02-29')
+  assert.equal(items.at(-1).date, '2029-12-31')
+  assert.equal(items.at(-1).note, 'End of range')
+  assert.ok(!items.some(item => item.note === 'Past note' || item.note === 'Outside range'))
+  assert.deepEqual(items.map(item => item.date), items.map(item => item.date).toSorted())
 })
