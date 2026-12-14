@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Lock, Settings, X } from 'lucide-react'
 import AppLogo from './components/AppLogo.jsx'
 import BackupSettings from './components/BackupSettings.jsx'
+import Mailbox from './components/Mailbox.jsx'
 import { ActivitySettings, VacationSettings } from './components/OverlaySettings.jsx'
 import SettingsSection from './components/SettingsSection.jsx'
 import { supabase } from './lib/supabase.js'
+import { isAdmin } from './lib/parentMessages.js'
 import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/calendar.js'
 import { baseRotationStatus, generateAnnualSchedule } from './lib/annualSchedule.js'
 import { vacationStatuses } from './lib/vacation.js'
@@ -71,8 +73,8 @@ function Login({ onClose }) {
     if (loginError) setError(`Innlogging feilet: ${loginError.message}`)
     else onClose()
   }
-  return <Modal title="Admin innlogging" onClose={onClose}>
-    <p className="muted modal-intro">Logg inn for å redigere kalenderen.</p>
+  return <Modal title="Foreldre-innlogging" onClose={onClose}>
+    <p className="muted modal-intro">Logg inn for å se meldinger.</p>
     <form className="form-stack" onSubmit={submit}>
       <label>E-post<input type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required /></label>
       <label>Passord<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
@@ -290,7 +292,9 @@ export default function App() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(Boolean(supabase))
   const refreshVersion = useRef(0)
-  const admin = Boolean(session?.user)
+  const user = session?.user
+  const adminEmail = import.meta.env.VITE_ADMIN_EMAIL
+  const admin = isAdmin(user, adminEmail)
   const refresh = useCallback(async () => {
     if (!supabase) return
     const version = ++refreshVersion.current
@@ -332,7 +336,7 @@ export default function App() {
     })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
-      if (!nextSession) setSettingsOpen(false)
+      if (!isAdmin(nextSession?.user, adminEmail)) setSettingsOpen(false)
     })
     let refreshTimer
     const changed = () => {
@@ -349,7 +353,7 @@ export default function App() {
     })
     refresh()
     return () => { active = false; clearTimeout(refreshTimer); refreshVersion.current++; subscription.unsubscribe(); supabase.removeChannel(channel) }
-  }, [unlocked, refresh])
+  }, [unlocked, refresh, adminEmail])
   const tiles = useMemo(() => monthDays(month), [month])
   const holidays = useMemo(() => norwegianHolidays(month.getFullYear()), [month])
   const today = dateKey(new Date())
@@ -381,7 +385,10 @@ export default function App() {
         <span className="header-divider" aria-hidden="true" />
         <h2 className="header-title">{settingsOpen ? 'Settings' : 'Vår kalender'}<span>.</span></h2>
       </div>
-      <div className="header-actions"><button className={`icon-button settings-button${settingsOpen ? ' active' : ''}`} aria-label={admin ? 'Innstillinger' : 'Admin innlogging'} aria-pressed={admin ? settingsOpen : undefined} onClick={() => admin ? setSettingsOpen(open => !open) : setModal('login')}>{admin ? <Settings size={20} /> : <Lock size={20} />}</button></div>
+      <div className="header-actions">
+        {user ? <Mailbox key={`${user.id}-${admin}`} user={user} role={admin ? 'pappa' : 'mamma'} onLogout={logout} /> : <button className="icon-button" aria-label="Foreldre-innlogging" onClick={() => setModal('login')}><Lock size={20} /></button>}
+        {admin && <button className={`icon-button settings-button${settingsOpen ? ' active' : ''}`} aria-label="Innstillinger" aria-pressed={settingsOpen} onClick={() => setSettingsOpen(open => !open)}><Settings size={20} /></button>}
+      </div>
     </header>
     {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
     {error && <div className="notice" role="alert">{error}</div>}
