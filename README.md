@@ -56,6 +56,8 @@ Reset Options kan slette alle lagrede dager og notater mens den lagrede 6-ukers 
 
 Trykk på en dato for å se status og notat i kortet under kalenderen. Administrator kan også redigere den valgte dagen direkte i kortet.
 
+Øverst i dagskortet viser «Hos hvem i dag?» alltid dagens lokale samvær og neste bytte eller feriestart innen 180 dager, uavhengig av valgt dato. Ferie overstyrer lagret dagvalg, og manglende dagvalg følger den faste seksukersturnusen. Byttedager som dekkes av ferie vises ikke som kommende bytter.
+
 Trykk på logoen eller VISITATION i toppteksten for å gå tilbake til kalenderen og velge dagens lokale dato. Åpen redigering lukkes.
 
 I Innstillinger kan administrator legge til, redigere, flytte og slette ferier for Pappa eller Mamma. Begge datoer er inkludert, og ferien ligger oppå dagvalg og notater uten å endre dem. Ved overlapp vises den sist opprettede ferien. Prikken viser lagret dagvalg (grønn for Pappa eller byttedag, gul for Mamma); uten dagvalg vises ingen prikk. Gamle feriedager som allerede er lagret direkte i kalenderen blir ikke automatisk konvertert: deres tidligere overskrevne dagvalg og notater kan ikke gjenopprettes, og prikken viser fortsatt den faste grunnturnusen. De kan redigeres enkeltvis i dagskortet. Norske helligdager markeres med rød kant og navn i dagsdetaljene.

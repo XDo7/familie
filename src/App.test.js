@@ -76,6 +76,11 @@ test('brand returns every view to local today and clears editing', async t => {
   try {
     await act(async () => { root.render(createElement(App)) })
     assert.equal(brand().type, 'button')
+    const todaySummary = document.querySelector('.stay-summary').textContent
+    assert.match(todaySummary, /I dag er du hos Mamma/)
+    await click([...document.querySelectorAll('.day-tile')].find(element => element.querySelector('.day-number')?.textContent === '16'))
+    assert.equal(document.querySelector('.stay-summary').textContent, todaySummary)
+    assert.equal(document.querySelector('.day-card').firstElementChild.className.includes('stay-summary'), true)
     await click(button('Forrige måned'))
     assert.equal(document.querySelector('.selected-day .day-number').textContent, '1')
     await click(brand())
@@ -103,11 +108,29 @@ test('brand returns every view to local today and clears editing', async t => {
     await click(brand())
 
     await act(async () => { authChange('SIGNED_OUT', null) })
+    assert.equal(document.querySelector('.stay-summary').textContent, todaySummary)
+    await act(async () => { authChange('SIGNED_IN', { user: { id: 'mom', email: 'mamma@visitation.local' } }) })
+    assert.equal(document.querySelector('.stay-summary').textContent, todaySummary)
+    await act(async () => { authChange('SIGNED_OUT', null) })
     await click(button('Foreldre-innlogging'))
     assert.ok(document.querySelector('[role="dialog"]'))
     await click(brand())
     assert.equal(document.querySelector('[role="dialog"]'), null)
     assertToday()
+  } finally {
+    await act(async () => { root.unmount() })
+  }
+})
+
+test('today summary updates at local midnight without changing the selected day', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: new Date('2026-12-20T22:59:59Z') })
+  const root = createRoot(document.getElementById('root'))
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    assert.match(document.querySelector('.stay-summary').textContent, /I dag er du hos Pappa/)
+    await act(async () => { t.mock.timers.tick(1100) })
+    assert.match(document.querySelector('.stay-summary').textContent, /Byttedag i dag \(Pappa → Mamma\)/)
+    assert.match(document.querySelector('.day-card h2').textContent, /20\. desember 2026/i)
   } finally {
     await act(async () => { root.unmount() })
   }

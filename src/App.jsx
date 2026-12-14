@@ -13,6 +13,7 @@ import { baseRotationStatus, generateAnnualSchedule } from './lib/annualSchedule
 import { vacationStatuses } from './lib/vacation.js'
 import { activitiesForDate, vacationForDate } from './lib/overlays.js'
 import { upcomingItems } from './lib/upcoming.js'
+import { getTodayStaySummary } from './lib/staySummary.js'
 import { norwegianHolidays } from './utils/norwegianHolidays.js'
 
 const labels = { none: 'Ingen', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'P → M', mamma_pappa: 'M → P', pappa_ferie: 'Pappa ferie', mamma_ferie: 'Mamma ferie' }
@@ -89,7 +90,7 @@ function Login({ onClose }) {
   </Modal>
 }
 
-function DayCard({ date, day, holiday, vacation, activities, admin, onSave }) {
+function DayCard({ date, day, holiday, vacation, activities, admin, onSave, staySummary }) {
   const [editing, setEditing] = useState(false)
   const [status, setStatus] = useState(day?.status || 'none')
   const [note, setNote] = useState(day?.note || '')
@@ -111,6 +112,11 @@ function DayCard({ date, day, holiday, vacation, activities, admin, onSave }) {
   }
   const currentStatus = day?.status || 'none'
   return <section className="day-card" aria-label="Valgt dag">
+    <div className="stay-summary border-b border-[#262626] pb-3 mb-3" data-status={staySummary.status}>
+      <p className="eyebrow">HOS HVEM I DAG?</p>
+      <div className="stay-summary-current"><i className={`dot ${staySummary.status}`} /><strong>{staySummary.text}</strong></div>
+      {staySummary.next && <p className="stay-summary-next">{staySummary.next}</p>}
+    </div>
     <div className="day-card-heading">
       <h2>{dateFormat.format(parseDate(date))}</h2>
       <span className={`status-badge ${currentStatus}`}>{statusLabels[currentStatus]}</span>
@@ -289,6 +295,7 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [month, setMonth] = useState(() => { const today = new Date(); return new Date(today.getFullYear(), today.getMonth(), 1) })
   const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()))
+  const [today, setToday] = useState(() => dateKey(new Date()))
   const [days, setDays] = useState({})
   const [vacations, setVacations] = useState([])
   const [activities, setActivities] = useState([])
@@ -306,6 +313,19 @@ export default function App() {
   const admin = role === 'pappa'
   const mailbox = useParentMessages(user, role, messagesOpen && Boolean(role))
   const push = usePushNotifications(user, role)
+  useEffect(() => {
+    let timer
+    function updateToday() {
+      clearTimeout(timer)
+      const now = new Date()
+      setToday(dateKey(now))
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      timer = setTimeout(updateToday, midnight - now + 50)
+    }
+    updateToday()
+    document.addEventListener('visibilitychange', updateToday)
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', updateToday) }
+  }, [])
   useEffect(() => { setDeleteMode(false) }, [user?.id, role, messagesOpen])
   useEffect(() => {
     const worker = navigator.serviceWorker
@@ -391,7 +411,7 @@ export default function App() {
   }, [unlocked, refresh])
   const tiles = useMemo(() => monthDays(month), [month])
   const holidays = useMemo(() => norwegianHolidays(month.getFullYear()), [month])
-  const today = dateKey(new Date())
+  const staySummary = getTodayStaySummary({ today, visitationDays: days, vacations })
   const upcoming = upcomingItems(days, vacations, activities, today)
   async function saveDay(date, status, note) {
     if (!supabase || !admin) return 'Du må være logget inn for å redigere.'
@@ -468,7 +488,7 @@ export default function App() {
       <p className="hint rotation-hint">Prikken på feriedager viser lagret grunnplan: grønn for Pappa/byttedag, gul for Mamma. Turkis prikk viser aktivitet. Rød kant viser helligdag.</p>
       {loading && <p className="hint">Henter kalender …</p>}
     </section>
-    <DayCard key={`${selectedDate}-${admin}-${dayCardVersion}`} date={selectedDate} day={days[selectedDate]} holiday={holidays.get(selectedDate)} vacation={vacationForDate(vacations, selectedDate)} activities={activitiesForDate(activities, selectedDate)} admin={admin} onSave={saveDay} />
+    <DayCard key={`${selectedDate}-${admin}-${dayCardVersion}`} date={selectedDate} day={days[selectedDate]} holiday={holidays.get(selectedDate)} vacation={vacationForDate(vacations, selectedDate)} activities={activitiesForDate(activities, selectedDate)} admin={admin} onSave={saveDay} staySummary={staySummary} />
     <div className="accordions"><details><summary><span><strong>Kommende byttedager, ferier &amp; notater</strong><small>Det som skjer fremover</small></span><ChevronDown size={20} /></summary><div className="details-content">{upcoming.length ? upcoming.map(item => <div className="upcoming" key={item.key}>
       <strong>{item.vacation ? <>{shortDateFormat.format(parseDate(item.vacation.start_date))}{item.vacation.start_date !== item.vacation.end_date && <> – {shortDateFormat.format(parseDate(item.vacation.end_date))}</>}</> : dateFormat.format(parseDate(item.date))}</strong>
       <span className="upcoming-badge">{item.badge}</span>
