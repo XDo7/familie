@@ -1,37 +1,273 @@
-import { AlertCircle, CheckCircle2 } from 'lucide-react'
-import { supabaseStatus } from './lib/supabase.js'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, ChevronLeft, ChevronRight, House, LockKeyhole, LockKeyholeOpen, Settings, X } from 'lucide-react'
+import { supabase } from './lib/supabase.js'
+import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/calendar.js'
+
+const labels = { none: 'Ingen', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'P → M', mamma_pappa: 'M → P' }
+const choices = ['pappa', 'mamma', 'pappa_mamma', 'mamma_pappa', 'none']
+const familyPin = import.meta.env.VITE_FAMILY_PIN || '1234'
+const monthFormat = new Intl.DateTimeFormat('nb-NO', { month: 'long', year: 'numeric' })
+const dateFormat = new Intl.DateTimeFormat('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+
+function Modal({ title, onClose, children }) {
+  useEffect(() => {
+    function onKey(event) { if (event.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return <div className="overlay" onMouseDown={event => event.target === event.currentTarget && onClose()}>
+    <section className="modal" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="modal-heading"><h2>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Lukk"><X size={20} /></button></div>
+      {children}
+    </section>
+  </div>
+}
+
+function PinScreen({ onUnlock }) {
+  const [pin, setPin] = useState('')
+  const [error, setError] = useState('')
+  function submit(event) {
+    event.preventDefault()
+    if (pin === familyPin && /^\d{4}$/.test(pin)) {
+      localStorage.setItem('familie-pin', pin)
+      onUnlock()
+    } else setError('Feil PIN-kode. Prøv igjen.')
+  }
+  return <main className="pin-screen"><div className="pin-card">
+    <div className="brand-icon"><House size={24} /></div><p className="eyebrow">VELKOMMEN TIL</p>
+    <h1>FAMILIE</h1><p className="muted">Et lite sted for familiens store og små planer.</p>
+    <form onSubmit={submit}><label htmlFor="pin">Familie-PIN</label>
+      <input id="pin" inputMode="numeric" autoComplete="off" type="password" maxLength={4} pattern="[0-9]{4}" value={pin} onChange={event => { setPin(event.target.value.replace(/\D/g, '')); setError('') }} placeholder="••••" required />
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="primary full" type="submit">Åpne kalenderen <ChevronRight size={18} /></button>
+    </form>
+  </div></main>
+}
+
+function Login({ onClose }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(event) {
+    event.preventDefault()
+    if (!supabase) { setError('Supabase er ikke konfigurert.'); return }
+    setBusy(true)
+    const { error: loginError } = await supabase.auth.signInWithPassword({ email, password })
+    setBusy(false)
+    if (loginError) setError(`Innlogging feilet: ${loginError.message}`)
+    else onClose()
+  }
+  return <Modal title="Admin innlogging" onClose={onClose}>
+    <p className="muted modal-intro">Logg inn for å redigere kalenderen.</p>
+    <form className="form-stack" onSubmit={submit}>
+      <label>E-post<input type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required /></label>
+      <label>Passord<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="primary" disabled={busy}>{busy ? 'Logger inn …' : 'Logg inn'}</button>
+    </form>
+  </Modal>
+}
+
+function DayModal({ date, day, admin, onClose, onSave }) {
+  const [status, setStatus] = useState(day?.status || 'none')
+  const [note, setNote] = useState(day?.note || '')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function save(event) {
+    event.preventDefault()
+    setBusy(true)
+    const message = await onSave(date, status, note)
+    setBusy(false)
+    if (message) setError(message)
+    else onClose()
+  }
+  return <Modal title={dateFormat.format(parseDate(date))} onClose={onClose}>
+    {admin ? <form onSubmit={save} className="form-stack">
+      <p className="muted">Hvem er barnet hos denne dagen?</p>
+      <div className="choice-grid">{choices.map(choice => <button type="button" key={choice} onClick={() => setStatus(choice)} className={`choice ${status === choice ? 'selected' : ''}`}><span className={`dot ${choice}`} />{choice === 'none' ? 'Fjern' : labels[choice]}</button>)}</div>
+      <label>Notat <span className="optional">valgfritt</span><textarea rows="3" value={note} onChange={event => setNote(event.target.value)} placeholder="For eksempel: Hentes på skolen 16:00" /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="primary" disabled={busy}>{busy ? 'Lagrer …' : 'Lagre dag'}</button>
+    </form> : <div className="note-view"><p className="eyebrow">NOTAT</p><p>{day?.note}</p></div>}
+  </Modal>
+}
+
+function SettingsModal({ admin, onClose, onLogin, onLogout, report }) {
+  const [pattern, setPattern] = useState(Array(42).fill('none'))
+  const [start, setStart] = useState('')
+  const [weeks, setWeeks] = useState('6')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [templateReady, setTemplateReady] = useState(false)
+
+  useEffect(() => {
+    if (!admin || !supabase) return
+    let active = true
+    async function load() {
+      const { data, error: loadError } = await supabase.from('shift_templates').select('pattern').eq('id', 1).maybeSingle()
+      if (!active) return
+      if (loadError) setError(`Kunne ikke hente turnusen: ${loadError.message}`)
+      else if (data && Array.isArray(data.pattern) && data.pattern.length === 42 && data.pattern.every(value => choices.includes(value))) setPattern(data.pattern)
+      else if (data) { setError('Den lagrede turnusen er ugyldig.'); return }
+      if (!loadError) setTemplateReady(true)
+    }
+    load()
+    return () => { active = false }
+  }, [admin])
+  function cycle(index) {
+    setPattern(current => current.map((value, i) => i === index ? choices[(choices.indexOf(value) + 1) % choices.length] : value))
+    setMessage('')
+  }
+  async function saveTemplate() {
+    const { error: saveError } = await supabase.from('shift_templates').upsert({ id: 1, pattern, updated_at: new Date().toISOString() })
+    if (saveError) throw saveError
+  }
+  async function saveOnly() {
+    setBusy(true); setError(''); setMessage('')
+    try { await saveTemplate(); setMessage('Turnusen er lagret.') }
+    catch (err) { setError(`Kunne ikke lagre turnusen: ${err.message}`) }
+    finally { setBusy(false) }
+  }
+  async function generate(event) {
+    event.preventDefault()
+    setError(''); setMessage('')
+    if (!start || parseDate(start).getDay() !== 1) { setError('Startdato må være en mandag.'); return }
+    setBusy(true)
+    try {
+      await saveTemplate()
+      const rows = generateCycle(start, Number(weeks), pattern)
+      const { error: saveError } = await supabase.from('visitation_days').upsert(rows, { onConflict: 'date' })
+      if (saveError) throw saveError
+      setMessage(`Kalenderen er fylt ut for ${weeks} uker.`)
+      report()
+    } catch (err) { setError(`Kunne ikke fylle ut kalenderen: ${err.message}`) }
+    finally { setBusy(false) }
+  }
+  return <Modal title="Innstillinger" onClose={onClose}>
+    <div className="settings-account"><div><strong>{admin ? 'Redigeringsmodus' : 'Visningsmodus'}</strong><p className="muted">{admin ? 'Du er logget inn som administrator.' : 'Logg inn for å gjøre endringer.'}</p></div>
+      <button className="secondary" onClick={admin ? onLogout : onLogin}>{admin ? 'Logg ut' : 'Admin innlogging'}</button></div>
+    {admin && <div className="generator"><div className="section-title"><div><p className="eyebrow">PLANLEGG FREMOVER</p><h3>6-ukers turnus</h3></div></div>
+      <p className="muted">Trykk på en dag for å endre den. Mønsteret gjentas hver sjette uke.</p>
+      <div className="pattern-header"><span />{weekdays.map(day => <span key={day}>{day}</span>)}</div>
+      {Array.from({ length: 6 }, (_, week) => <div className="pattern-row" key={week}><span className="week-label">U{week + 1}</span>{weekdays.map((day, index) => {
+        const i = week * 7 + index
+        return <button type="button" key={day} disabled={!templateReady || busy} className={`pattern-day ${pattern[i]}`} onClick={() => cycle(i)} aria-label={`Uke ${week + 1}, ${day}: ${labels[pattern[i]]}. Trykk for å endre.`}>{pattern[i] === 'none' ? '–' : pattern[i] === 'pappa' ? 'P' : pattern[i] === 'mamma' ? 'M' : labels[pattern[i]]}</button>
+      })}</div>)}
+      <div className="pattern-legend"><span><i className="dot pappa" /> Pappa</span><span><i className="dot mamma" /> Mamma</span><span><i className="dot pappa_mamma" /> Byttedag</span></div>
+      <button type="button" className="secondary save-template" disabled={!templateReady || busy} onClick={saveOnly}>Lagre turnus</button>
+      <form className="form-stack generate-form" onSubmit={generate}>
+        <div className="form-row"><label>Startdato <span className="optional">(mandag)</span><input type="date" value={start} onChange={event => setStart(event.target.value)} required /></label>
+          <label>Antall uker fremover<select value={weeks} onChange={event => setWeeks(event.target.value)}>{[6, 12, 24, 52].map(n => <option key={n} value={n}>{n} uker</option>)}</select></label></div>
+        <p className="hint">Eksisterende dagvalg i perioden overskrives. Notater beholdes.</p>
+        <button className="primary" disabled={!templateReady || busy}>{busy ? 'Lagrer …' : 'Fyll ut kalender'}</button>
+      </form>
+    </div>}
+    {error && <p className="error" role="alert">{error}</p>}{message && <p className="success" role="status">{message}</p>}
+  </Modal>
+}
 
 export default function App() {
-  const initialized = supabaseStatus === 'initialized'
-
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6 text-slate-900">
-      <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="text-3xl font-semibold tracking-tight">Familie</h1>
-        <p className="mt-2 text-sm text-slate-600">Your app is ready to grow.</p>
-        <div
-          role="status"
-          className={`mt-8 flex items-start gap-2 rounded-lg p-3 text-sm ${
-            initialized ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'
-          }`}
-        >
-          {initialized ? (
-            <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          ) : (
-            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          )}
-          <div>
-            <p className="font-medium">
-              {initialized ? 'Supabase client initialized' : 'Supabase not configured'}
-            </p>
-            <p className="mt-1">
-              {initialized
-                ? 'Client initialized locally; connectivity has not been checked.'
-                : 'Set a valid VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable Supabase.'}
-            </p>
-          </div>
-        </div>
-      </section>
-    </main>
-  )
+  const [unlocked, setUnlocked] = useState(() => localStorage.getItem('familie-pin') === familyPin && /^\d{4}$/.test(familyPin))
+  const [session, setSession] = useState(null)
+  const [month, setMonth] = useState(() => { const today = new Date(); return new Date(today.getFullYear(), today.getMonth(), 1) })
+  const [days, setDays] = useState({})
+  const [modal, setModal] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(Boolean(supabase))
+  const refreshVersion = useRef(0)
+  const admin = Boolean(session?.user)
+  const refresh = useCallback(async () => {
+    if (!supabase) return
+    const version = ++refreshVersion.current
+    const rows = []
+    let lastDate = ''
+    while (true) {
+      let query = supabase.from('visitation_days').select('*').order('date').limit(500)
+      if (lastDate) query = query.gt('date', lastDate)
+      const { data, error: loadError } = await query
+      if (version !== refreshVersion.current) return
+      if (loadError) {
+        setError(`Kunne ikke hente kalenderen: ${loadError.message}`)
+        setLoading(false)
+        return
+      }
+      rows.push(...data)
+      if (data.length < 500) break
+      lastDate = data.at(-1).date
+    }
+    setDays(Object.fromEntries(rows.map(day => [day.date, day])))
+    setError('')
+    setLoading(false)
+  }, [])
+  useEffect(() => {
+    if (!supabase || !unlocked) return
+    let active = true
+    supabase.auth.getSession().then(({ data, error: authError }) => {
+      if (!active) return
+      if (authError) setError(`Kunne ikke hente innlogging: ${authError.message}`)
+      else setSession(data.session)
+    })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession))
+    let refreshTimer
+    const channel = supabase.channel('visitation-changes').on('postgres_changes', { event: '*', schema: 'public', table: 'visitation_days' }, () => {
+      clearTimeout(refreshTimer)
+      refreshTimer = setTimeout(refresh, 250)
+    }).subscribe(status => {
+      if (status === 'SUBSCRIBED') refresh()
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setError('Sanntidsoppdatering er utilgjengelig. Last siden på nytt.')
+    })
+    refresh()
+    return () => { active = false; clearTimeout(refreshTimer); refreshVersion.current++; subscription.unsubscribe(); supabase.removeChannel(channel) }
+  }, [unlocked, refresh])
+  const tiles = useMemo(() => monthDays(month), [month])
+  const today = dateKey(new Date())
+  const monthPrefix = dateKey(month).slice(0, 7)
+  const counts = Object.values(days).filter(day => day.date.startsWith(monthPrefix)).reduce((acc, day) => {
+    if (day.status === 'pappa') acc.pappa += 1
+    if (day.status === 'mamma') acc.mamma += 1
+    if (day.status === 'pappa_mamma' || day.status === 'mamma_pappa') acc.swap += 1
+    return acc
+  }, { pappa: 0, mamma: 0, swap: 0 })
+  const upcoming = Object.values(days).filter(day => day.date >= today && (day.note || day.status === 'pappa_mamma' || day.status === 'mamma_pappa')).sort((a, b) => a.date.localeCompare(b.date))
+  async function saveDay(date, status, note) {
+    if (!supabase || !admin) return 'Du må være logget inn for å redigere.'
+    const trimmed = note.trim()
+    const query = status === 'none' && !trimmed ? supabase.from('visitation_days').delete().eq('date', date) : supabase.from('visitation_days').upsert({ date, status, note: trimmed || null, updated_at: new Date().toISOString() })
+    const { error: saveError } = await query
+    if (saveError) return `Kunne ikke lagre dagen: ${saveError.message}`
+    await refresh()
+    return null
+  }
+  async function logout() {
+    const { error: logoutError } = await supabase.auth.signOut()
+    if (logoutError) setError(`Kunne ikke logge ut: ${logoutError.message}`)
+    else setModal(null)
+  }
+  if (!unlocked) return <PinScreen onUnlock={() => setUnlocked(true)} />
+  return <main className="app-shell">
+    <header className="header"><div><p className="eyebrow">FAMILIE</p><h1>KALENDER <House size={25} strokeWidth={1.7} /></h1></div>
+      <div className="header-actions"><button className={`mode-pill ${admin ? 'active' : ''}`} onClick={() => setModal(admin ? 'settings' : 'login')}>{admin ? <LockKeyholeOpen size={15} /> : <LockKeyhole size={15} />}<span>{admin ? 'Rediger' : 'Visning'}</span></button><button className="icon-button settings-button" aria-label="Innstillinger" onClick={() => setModal('settings')}><Settings size={19} /></button></div></header>
+    <div className="intro"><p className="eyebrow">SAMMEN OM HVERDAGEN</p><h2>Vår kalender<span>.</span></h2><p>En oversikt over tiden vi deler.</p></div>
+    {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
+    {error && <div className="notice" role="alert">{error}</div>}
+    <section className="calendar-card" aria-label="Kalender">
+      <div className="month-nav"><button className="icon-button" aria-label="Forrige måned" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={20} /></button><h2>{monthFormat.format(month)}</h2><button className="icon-button" aria-label="Neste måned" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={20} /></button></div>
+      <div className="calendar-grid weekday-row">{weekdays.map(day => <span key={day}>{day}</span>)}</div>
+      <div className="calendar-grid">{tiles.map((date, index) => {
+        if (!date) return <div key={`empty-${index}`} />
+        const key = dateKey(date); const day = days[key]; const status = day?.status || 'none'; const isSwap = status === 'pappa_mamma' || status === 'mamma_pappa'
+        return <button key={key} className={`day-tile ${status} ${key === today ? 'today' : ''}`} onClick={() => { if (admin || day?.note) setModal(key) }} aria-label={`${dateFormat.format(date)}, ${isSwap ? `byttedag ${labels[status]}` : labels[status]}${day?.note ? ', har notat' : ''}`}><span className="day-number">{date.getDate()}</span>{status !== 'none' && <span className="day-label">{isSwap ? <>Byttedag <small>{labels[status]}</small></> : labels[status]}</span>}{day?.note && <span className="note-dot" />}</button>
+      })}</div>
+      <div className="legend"><span><i className="dot pappa" />Pappa</span><span><i className="dot mamma" />Mamma</span><span><i className="dot pappa_mamma" />Byttedag</span></div>
+      {loading && <p className="hint">Henter kalender …</p>}
+    </section>
+    <div className="accordions"><details><summary><span><strong>Månedsoversikt</strong><small>Dager hos Pappa &amp; Mamma</small></span><ChevronDown size={20} /></summary><div className="details-content summary-counts"><div><i className="dot pappa" /> Pappa <strong>{counts.pappa} dager</strong></div><div><i className="dot mamma" /> Mamma <strong>{counts.mamma} dager</strong></div><p>Byttedager: {counts.swap} (vises separat)</p></div></details>
+      <details><summary><span><strong>Kommende byttedager &amp; notater</strong><small>Det som skjer fremover</small></span><ChevronDown size={20} /></summary><div className="details-content">{upcoming.length ? upcoming.map(day => <div className="upcoming" key={day.date}><div><strong>{dateFormat.format(parseDate(day.date))}</strong>{day.status.includes('_') && <span>Byttedag · {labels[day.status]}</span>}{day.note && <p>{day.note}</p>}</div></div>) : <p className="muted">Ingen kommende byttedager eller notater.</p>}</div></details></div>
+    <footer>LAGET FOR FAMILIEN <span>♥</span></footer>
+    {modal === 'login' && <Login onClose={() => setModal(null)} />}
+    {modal === 'settings' && <SettingsModal admin={admin} onClose={() => setModal(null)} onLogin={() => setModal('login')} onLogout={logout} report={refresh} />}
+    {modal && /^\d{4}-\d{2}-\d{2}$/.test(modal) && <DayModal key={modal} date={modal} day={days[modal]} admin={admin} onClose={() => setModal(null)} onSave={saveDay} />}
+  </main>
 }
