@@ -39,22 +39,21 @@ h1,h2,h3,p{margin-top:0}
 .day-tile:hover{border-color:#777}.day-tile.today{box-shadow:0 0 0 2px #141414,0 0 0 4px #fff}
 .day-tile.selected-day{box-shadow:0 0 0 2px #71717a}.day-tile.today.selected-day{box-shadow:0 0 0 2px #71717a,0 0 0 4px #141414,0 0 0 6px #fff}
 .day-number,.day-label,.day-direction{pointer-events:none;position:absolute;text-align:center;line-height:1}
-.day-number{inset-inline:0;top:16%;font:700 16px/1 Outfit,sans-serif}
-.day-label{inset-inline:0;bottom:23%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700}
-.day-direction{inset-inline:0;bottom:2%;font-size:9px;font-weight:700}
+.day-number{inset-inline:2px;top:28%;font:700 16px/1 Outfit,sans-serif}
+.day-label{inset-inline:2px;top:54%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700}
+.day-direction{inset-inline:2px;top:74%;font-size:9px;font-weight:700;opacity:.85}
 .day-tile ul,.day-tile li{list-style:none}
 .pappa{background:#34d399!important;color:#083b2a!important}.mamma{background:#fbbf24!important;color:#473000!important}
 .pappa_mamma{background:linear-gradient(135deg,#34d399 50%,#fbbf24 50%)!important;color:#173124!important}.mamma_pappa{background:linear-gradient(135deg,#fbbf24 50%,#34d399 50%)!important;color:#173124!important}
 .pappa_ferie{background:#0ea5e9!important;color:#082f49!important}.mamma_ferie{background:#a855f7!important;color:#fff!important}
 .day-tile.holiday,.day-tile.holiday:hover{border-color:#ef4444}
 .day-tile.holiday::after{content:"";pointer-events:none;position:absolute;inset:0;border:1px solid #ef4444;border-radius:inherit}
-.rotation-dot,.note-dot,.activity-dot{pointer-events:none;position:absolute;width:6px;height:6px;flex-shrink:0;border-radius:50%}
+.rotation-dot,.activity-dot{pointer-events:none;position:absolute;width:6px;height:6px;flex-shrink:0;border-radius:50%}
 .rotation-dot{right:1px;bottom:1px;border:1px solid #1a1a1a}
 .rotation-hint{text-align:center;margin-top:12px}
 .holiday-badge{display:inline-block;margin:12px 0 0;padding:6px 10px;border-radius:10px;background:#491d1d;color:#fecaca;font-size:12px;font-weight:700}
-.note-dot{left:1px;top:1px;background:currentColor}
 .activity-dot{left:1px;bottom:1px;border:1px solid #082f33;background:#22d3ee;box-shadow:0 0 0 1px #fff}
-.birthday-icon{pointer-events:none;position:absolute;right:1px;top:1px;width:8px;height:8px;flex-shrink:0;color:#fda4af}
+.birthday-icon{pointer-events:none;position:absolute;right:4px;top:4px;width:8px;height:8px;flex-shrink:0;color:#fda4af}
 .birthday-badge{display:inline-flex;align-items:center;gap:5px;margin:12px 0 0;padding:6px 10px;border-radius:10px;background:#4c1026;color:#fecdd3;font-size:12px;font-weight:700}
 .upcoming-badge.birthday-badge{margin-top:6px;background:#4c1026;color:#fecdd3}
 .vacation-badge{display:inline-block;margin:12px 0 0;padding:6px 10px;border-radius:10px;font-size:12px;font-weight:700;overflow-wrap:anywhere}
@@ -79,7 +78,7 @@ input,textarea,select{width:100%;border:1px solid #343434;border-radius:10px;bac
 .backup-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.backup-actions button,.reset-actions button{border-radius:999px;font-size:12px;min-height:44px}.cloud-backup{border-top:1px solid #303030;margin-top:22px;padding-top:20px}.cloud-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.cloud-heading h4{font:700 16px Outfit,sans-serif;margin:0}.cloud-status{display:flex;align-items:center;gap:7px;color:#a6aea6;font-size:12px}.cloud-found{background:#34d399}.cloud-account{display:flex;align-items:center;gap:8px;color:#929a92;font-size:13px;margin-top:14px;overflow-wrap:anywhere}.email-toggle{display:grid;place-items:center;background:none;border:0;color:#a6aea6;padding:5px}.cloud-date{margin:8px 0 16px}.cloud-account+.backup-actions{margin-top:16px}.reset-actions{display:flex;gap:10px;flex-wrap:wrap}.reset-actions .danger{color:#f87171}
 .annual-generator,.vacation-generator{padding-bottom:24px}.year-list{display:grid;gap:8px}.year-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid #303030;border-radius:12px;background:#1d1d1d}.year-row strong,.year-row span{display:block}.year-row strong{font-size:14px}.year-row span{color:#929a92;font-size:12px;margin-top:4px}.year-actions{display:flex;gap:8px}.year-actions .primary,.year-actions .secondary{font-size:12px;padding:10px}
 .pin-screen{min-height:100vh;display:grid;place-items:center;padding:20px}.pin-card{width:min(100%,380px);padding:36px;background:#141414;border:1px solid #262626;border-radius:24px;text-align:center}.brand-icon{width:54px;height:54px;display:grid;place-items:center;background:#19382b;color:#34d399;border-radius:16px;margin:0 auto 25px}.pin-card h1{font:800 36px Outfit,sans-serif;letter-spacing:.04em;margin:0 0 8px}.pin-card form{text-align:left;margin-top:30px}.pin-card input{text-align:center;font-size:24px;letter-spacing:.5em;margin-bottom:16px}.pin-card .error{margin:0 0 12px}
-@media(max-width:520px){.app-shell{width:calc(100% - 28px)}.header{padding:14px 0;gap:8px}.header-main{gap:7px}.header-brand{gap:6px}.header-brand svg{width:36px;height:36px}.header h1{font-size:15px;letter-spacing:.08em}.header-title{font-size:20px;letter-spacing:-.04em}.header-divider{height:32px}.header-actions .icon-button{width:36px;height:36px}.calendar-card{padding:15px 10px}.weekday-row span{font-size:9px}.day-tile{border-radius:8px}.day-number{font-size:12px}.day-label{font-size:8px;letter-spacing:-.03em}.day-direction{font-size:6px}.legend{gap:16px;font-size:11px}.modal{padding:20px;border-radius:20px}.overlay{align-items:flex-end;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}.form-row{grid-template-columns:1fr}.settings-account{align-items:flex-start;flex-direction:column}.year-row{align-items:flex-start;flex-direction:column}.year-actions{width:100%}.year-actions button{flex:1}}
+@media(max-width:520px){.app-shell{width:calc(100% - 28px)}.header{padding:14px 0;gap:8px}.header-main{gap:7px}.header-brand{gap:6px}.header-brand svg{width:36px;height:36px}.header h1{font-size:15px;letter-spacing:.08em}.header-title{font-size:20px;letter-spacing:-.04em}.header-divider{height:32px}.header-actions .icon-button{width:36px;height:36px}.calendar-card{padding:15px 10px}.weekday-row span{font-size:9px}.day-tile{border-radius:8px}.day-number{font-size:12px}.day-label{font-size:8px;letter-spacing:-.03em}.legend{gap:16px;font-size:11px}.modal{padding:20px;border-radius:20px}.overlay{align-items:flex-end;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}.form-row{grid-template-columns:1fr}.settings-account{align-items:flex-start;flex-direction:column}.year-row{align-items:flex-start;flex-direction:column}.year-actions{width:100%}.year-actions button{flex:1}}
 @media(max-width:520px){.overlay-item{align-items:flex-start;flex-direction:column}.overlay-actions{width:100%}.overlay-actions button{flex:1}}
 @media(max-width:520px){.chat-open .header-brand span{display:none}}
 @media(max-width:380px){.header-brand span{display:none}}
