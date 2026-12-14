@@ -368,7 +368,7 @@ export default function App() {
   return <main className="app-shell">
     <header className="header">
       <div className="header-main">
-        <div className="header-brand"><AppLogo size={32} /><h1>VISITATION</h1></div>
+        <div className="header-brand"><AppLogo size={40} /><h1>VISITATION</h1></div>
         <span className="header-divider" aria-hidden="true" />
         <h2 className="header-title">Vår kalender<span>.</span></h2>
       </div>
