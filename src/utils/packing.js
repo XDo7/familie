@@ -26,3 +26,11 @@ export function getPackingProgress(items, checksForDate) {
   const activeItems = items.filter(item => item.active)
   return { done: activeItems.filter(item => checkedIds.has(item.id)).length, total: activeItems.length }
 }
+
+export function getVisiblePackingItems(items, targetSwapDate) {
+  return items.filter(item => item.active && (item.locked === true || (item.locked === false && targetSwapDate && item.swap_date === targetSwapDate)))
+    .sort((a, b) => Number(b.locked) - Number(a.locked) ||
+      a.sort_order - b.sort_order ||
+      (a.created_at || '').localeCompare(b.created_at || '') ||
+      a.id.localeCompare(b.id))
+}
