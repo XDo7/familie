@@ -35,7 +35,7 @@ h1,h2,h3,p{margin-top:0}
 .month-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px}.month-nav h2{font:600 19px Outfit,sans-serif;text-transform:capitalize;margin:0}
 .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;padding:6px}
 .weekday-row{margin-bottom:10px;padding:0 6px}.weekday-row span{text-align:center;color:#777e77;font-size:10px;letter-spacing:.09em;font-weight:700}
-.day-tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;min-width:0;aspect-ratio:1/1;border:1px solid #282828;border-radius:12px;background:#1c1c1c;color:#c6cbc6;padding:10px;transition:transform .15s,border-color .15s}
+.day-tile{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;min-width:0;min-height:0;width:100%;aspect-ratio:1/1;border:1px solid #282828;border-radius:12px;background:#1c1c1c;color:#c6cbc6;padding:10px;transition:transform .15s,border-color .15s}
 .day-tile:hover{transform:translateY(-2px);border-color:#777}.day-tile.today{box-shadow:0 0 0 2px #141414,0 0 0 4px #fff}
 .day-tile.selected-day{box-shadow:0 0 0 2px #71717a}.day-tile.today.selected-day{box-shadow:0 0 0 2px #71717a,0 0 0 4px #141414,0 0 0 6px #fff}
 .day-number{font:700 16px Outfit,sans-serif}.day-label{font-size:11px;font-weight:700}.day-label small{display:block;font-size:9px;margin-top:1px}
@@ -49,8 +49,7 @@ h1,h2,h3,p{margin-top:0}
 .note-dot{position:absolute;right:8px;top:8px;width:5px;height:5px;border-radius:50%;background:currentColor}
 .activity-dot{position:absolute;right:6px;top:6px;width:9px;height:9px;border:1px solid #082f33;border-radius:50%;background:#22d3ee;box-shadow:0 0 0 1px #fff}
 .day-tile.has-activity .note-dot{right:20px}
-.day-tile.has-birthday{min-height:56px}
-.birthday-icon{position:absolute;right:4px;top:4px;display:flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;background:#4c1026;color:#fda4af}
+.birthday-icon{pointer-events:none;position:absolute;right:4px;top:4px;width:10px;height:10px;flex-shrink:0;color:#fda4af}
 .day-tile.has-birthday .activity-dot,.day-tile.has-birthday .note-dot{top:23px}
 .birthday-badge{display:inline-flex;align-items:center;gap:5px;margin:12px 0 0;padding:6px 10px;border-radius:10px;background:#4c1026;color:#fecdd3;font-size:12px;font-weight:700}
 .upcoming-badge.birthday-badge{margin-top:6px;background:#4c1026;color:#fecdd3}
