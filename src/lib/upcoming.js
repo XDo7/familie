@@ -1,5 +1,3 @@
-import { dateKey, parseDate } from './calendar.js'
-
 const swapLabels = { mamma_pappa: 'Byttedag M → P', pappa_mamma: 'Byttedag P → M' }
 const specialSwap = /juleferie|vinterferie|påskeferie|sommerferie|høstferie|kristi himmelfartsdag|planleggingsdag|kl\.\s*(?:12|16)[.:]00|obs:/i
 const generatedWeekend = /^Helg\s*\d+\s*:/i
@@ -22,13 +20,8 @@ function holidayName(date) {
 }
 
 export function upcomingItems(days, vacations, activities, today) {
-  const end = parseDate(today)
-  const dayOfMonth = end.getDate()
-  end.setDate(1)
-  end.setFullYear(end.getFullYear() + 1)
-  end.setDate(Math.min(dayOfMonth, new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate()))
-  const limit = dateKey(end)
-  const inRange = date => date >= today && date < limit
+  const limit = `${Number(today.slice(0, 4)) + 1}-12-31`
+  const inRange = date => date >= today && date <= limit
   const dates = new Set(Object.keys(days).filter(inRange))
   for (let year = Number(today.slice(0, 4)); year <= Number(limit.slice(0, 4)); year++) {
     for (const suffix of ['04-01', '12-24', '12-31']) {
@@ -49,7 +42,7 @@ export function upcomingItems(days, vacations, activities, today) {
     return [{ date, key: `day-${date}`, badge, title: holiday, note: !generic || special || holiday ? note : '' }]
   })
 
-  const vacationItems = vacations.filter(vacation => vacation.end_date >= today && vacation.start_date < limit)
+  const vacationItems = vacations.filter(vacation => vacation.end_date >= today && vacation.start_date <= limit)
     .map(vacation => ({
       date: vacation.start_date < today ? today : vacation.start_date,
       key: `vacation-${vacation.id}`,
@@ -61,5 +54,4 @@ export function upcomingItems(days, vacations, activities, today) {
 
   return [...dayItems, ...vacationItems, ...activityItems]
     .sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key))
-    .slice(0, 20)
 }
