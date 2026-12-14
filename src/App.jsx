@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, Lock, Settings, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Lock, Mail, Settings, X } from 'lucide-react'
 import AppLogo from './components/AppLogo.jsx'
 import BackupSettings from './components/BackupSettings.jsx'
-import Mailbox from './components/Mailbox.jsx'
+import Mailbox, { useParentMessages } from './components/Mailbox.jsx'
 import { ActivitySettings, VacationSettings } from './components/OverlaySettings.jsx'
 import SettingsSection from './components/SettingsSection.jsx'
 import { supabase } from './lib/supabase.js'
@@ -293,12 +293,14 @@ export default function App() {
   const [activities, setActivities] = useState([])
   const [modal, setModal] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [messagesOpen, setMessagesOpen] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(Boolean(supabase))
   const refreshVersion = useRef(0)
   const user = session?.user
   const role = parentRole(user, adminEmail, mammaEmail)
   const admin = role === 'pappa'
+  const mailbox = useParentMessages(user, role, messagesOpen && Boolean(role))
   const refresh = useCallback(async () => {
     if (!supabase) return
     const version = ++refreshVersion.current
@@ -341,6 +343,7 @@ export default function App() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
       if (parentRole(nextSession?.user, adminEmail, mammaEmail) !== 'pappa') setSettingsOpen(false)
+      if (!parentRole(nextSession?.user, adminEmail, mammaEmail)) setMessagesOpen(false)
     })
     let refreshTimer
     const changed = () => {
@@ -382,21 +385,22 @@ export default function App() {
     setSelectedDate(dateKey(nextMonth))
   }
   if (!unlocked) return <PinScreen onUnlock={() => setUnlocked(true)} />
-  return <main className="app-shell">
+  return <main className={`app-shell${messagesOpen && role ? ' chat-open' : ''}`}>
     <header className="header">
       <div className="header-main">
         <div className="header-brand"><AppLogo size={40} /><h1>VISITATION</h1></div>
         <span className="header-divider" aria-hidden="true" />
-        <h2 className="header-title">{settingsOpen ? 'Settings' : 'Vår kalender'}<span>.</span></h2>
+        <h2 className="header-title">{messagesOpen && role ? 'Meldinger' : settingsOpen ? 'Settings' : 'Vår kalender'}<span>.</span></h2>
       </div>
       <div className="header-actions">
-        {role ? <Mailbox key={`${user.id}-${role}`} user={user} role={role} onLogout={logout} /> : <button className="icon-button" aria-label="Foreldre-innlogging" onClick={() => setModal('login')}><Lock size={20} /></button>}
-        {admin && <button className={`icon-button settings-button${settingsOpen ? ' active' : ''}`} aria-label="Innstillinger" aria-pressed={settingsOpen} onClick={() => setSettingsOpen(open => !open)}><Settings size={20} /></button>}
+        {messagesOpen && role && <button className="secondary chat-logout" onClick={logout}>Logg ut</button>}
+        {role ? <button className={`icon-button mail-button${messagesOpen ? ' active' : ''}`} aria-label={mailbox.unread ? 'Meldinger, uleste meldinger' : 'Meldinger'} aria-pressed={messagesOpen} onClick={() => { setMessagesOpen(open => !open); setSettingsOpen(false) }}><Mail size={20} />{mailbox.unread && <span className="mail-unread bg-red-500" aria-hidden="true" />}</button> : <button className="icon-button" aria-label="Foreldre-innlogging" onClick={() => setModal('login')}><Lock size={20} /></button>}
+        {admin && !messagesOpen && <button className={`icon-button settings-button${settingsOpen ? ' active' : ''}`} aria-label="Innstillinger" aria-pressed={settingsOpen} onClick={() => setSettingsOpen(open => !open)}><Settings size={20} /></button>}
       </div>
     </header>
     {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
     {error && <div className="notice" role="alert">{error}</div>}
-    {settingsOpen && admin ? <SettingsPage admin={admin} email={session.user.email} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} /> : <>
+    {messagesOpen && role ? <Mailbox key={`${user.id}-${role}`} role={role} mailbox={mailbox} /> : settingsOpen && admin ? <SettingsPage admin={admin} email={session.user.email} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} /> : <>
     <section className="calendar-card" aria-label="Kalender">
       <div className="month-nav"><button className="icon-button" aria-label="Forrige måned" onClick={() => changeMonth(-1)}><ChevronLeft size={20} /></button><h2>{monthFormat.format(month)}</h2><button className="icon-button" aria-label="Neste måned" onClick={() => changeMonth(1)}><ChevronRight size={20} /></button></div>
       <div className="calendar-grid weekday-row">{weekdays.map(day => <span key={day}>{day}</span>)}</div>

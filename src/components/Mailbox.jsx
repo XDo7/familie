@@ -1,25 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { Mail, Send, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
+import { Pencil, Send, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 import { hasUnreadMessages } from '../lib/parentMessages.js'
 
 const dateFormat = new Intl.DateTimeFormat('nb-NO', { day: '2-digit', month: '2-digit' })
 const timeFormat = new Intl.DateTimeFormat('nb-NO', { hour: '2-digit', minute: '2-digit' })
 
-export default function Mailbox({ user, role, onLogout }) {
-  const [open, setOpen] = useState(false)
+export function useParentMessages(user, role, open) {
   const [messages, setMessages] = useState([])
-  const [body, setBody] = useState('')
   const [error, setError] = useState('')
   const [realtimeError, setRealtimeError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [messageBusy, setMessageBusy] = useState(null)
   const refreshRef = useRef(() => {})
   const otherRole = role === 'pappa' ? 'mamma' : 'pappa'
   const readColumn = role === 'pappa' ? 'read_by_pappa' : 'read_by_mamma'
-  const unread = hasUnreadMessages(messages, role)
 
   useEffect(() => {
+    if (!user?.id || !role) {
+      setMessages([])
+      setError('')
+      setRealtimeError('')
+      return
+    }
     let active = true
     let version = 0
     let timer
@@ -54,14 +55,26 @@ export default function Mailbox({ user, role, onLogout }) {
       })
     refresh()
     return () => { active = false; version++; clearTimeout(timer); refreshRef.current = () => {}; supabase.removeChannel(channel) }
-  }, [user.id, open, otherRole, readColumn])
+  }, [user?.id, role, open, otherRole, readColumn])
+
+  return { messages, setMessages, error, setError, realtimeError, refreshRef, unread: role ? hasUnreadMessages(messages, role) : false }
+}
+
+export default function Mailbox({ role, mailbox }) {
+  const { messages, setMessages, error, setError, realtimeError, refreshRef } = mailbox
+  const [body, setBody] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [messageBusy, setMessageBusy] = useState(null)
+  const [editingId, setEditingId] = useState(null)
+  const [editBody, setEditBody] = useState('')
+  const threadRef = useRef(null)
+  const lastMessageId = messages.at(-1)?.id
+  const otherRole = role === 'pappa' ? 'mamma' : 'pappa'
 
   useEffect(() => {
-    if (!open) return
-    function onKey(event) { if (event.key === 'Escape') setOpen(false) }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
+    const thread = threadRef.current
+    if (thread) thread.scrollTo({ top: thread.scrollHeight, behavior: 'smooth' })
+  }, [lastMessageId])
 
   async function send(event) {
     event.preventDefault()
@@ -80,10 +93,10 @@ export default function Mailbox({ user, role, onLogout }) {
     setMessageBusy(message.id)
     setError('')
     const nextReaction = message.reaction === reaction ? null : reaction
-    const { error: reactionError } = await supabase.from('parent_messages')
+    const { data, error: reactionError } = await supabase.from('parent_messages')
       .update({ reaction: nextReaction })
-      .eq('id', message.id).eq('sender_role', otherRole)
-    if (reactionError) setError(`Kunne ikke lagre reaksjonen: ${reactionError.message}`)
+      .eq('id', message.id).eq('sender_role', otherRole).select('id').maybeSingle()
+    if (reactionError || !data) setError(`Kunne ikke lagre reaksjonen: ${reactionError?.message || 'Meldingen finnes ikke lenger.'}`)
     else {
       setMessages(rows => rows.map(row => row.id === message.id ? { ...row, reaction: nextReaction } : row))
       await refreshRef.current()
@@ -91,12 +104,30 @@ export default function Mailbox({ user, role, onLogout }) {
     setMessageBusy(null)
   }
 
-  async function deleteMessage(message) {
-    if (messageBusy || !window.confirm('Slette meldingen?')) return
+  async function saveEdit(event, message) {
+    event.preventDefault()
+    const trimmed = editBody.trim()
+    if (!trimmed || messageBusy) return
+    if (trimmed === message.body) { setEditingId(null); return }
     setMessageBusy(message.id)
     setError('')
-    const { error: deleteError } = await supabase.from('parent_messages').delete().eq('id', message.id).eq('sender_role', role)
-    if (deleteError) setError(`Kunne ikke slette meldingen: ${deleteError.message}`)
+    const { data, error: editError } = await supabase.from('parent_messages')
+      .update({ body: trimmed }).eq('id', message.id).eq('sender_role', role).select().maybeSingle()
+    if (editError || !data) setError(`Kunne ikke redigere meldingen: ${editError?.message || 'Meldingen finnes ikke lenger.'}`)
+    else {
+      setMessages(rows => rows.map(row => row.id === message.id ? data : row))
+      setEditingId(null)
+      await refreshRef.current()
+    }
+    setMessageBusy(null)
+  }
+
+  async function deleteMessage(message) {
+    if (role !== 'pappa' || messageBusy || !window.confirm('Slette meldingen?')) return
+    setMessageBusy(message.id)
+    setError('')
+    const { data, error: deleteError } = await supabase.from('parent_messages').delete().eq('id', message.id).eq('sender_role', role).select('id').maybeSingle()
+    if (deleteError || !data) setError(`Kunne ikke slette meldingen: ${deleteError?.message || 'Meldingen finnes ikke lenger.'}`)
     else {
       setMessages(rows => rows.filter(row => row.id !== message.id))
       await refreshRef.current()
@@ -104,37 +135,33 @@ export default function Mailbox({ user, role, onLogout }) {
     setMessageBusy(null)
   }
 
-  return <>
-    <button className="icon-button mail-button" aria-label={unread ? 'Meldinger, uleste meldinger' : 'Meldinger'} onClick={() => setOpen(true)}>
-      <Mail size={20} />{unread && <span className="mail-unread bg-red-500" aria-hidden="true" />}
-    </button>
-    {open && <div className="overlay" onMouseDown={event => event.target === event.currentTarget && setOpen(false)}>
-      <section className="modal mailbox" role="dialog" aria-modal="true" aria-label="Meldinger">
-        <div className="mailbox-heading"><h2>Meldinger</h2><div><button className="secondary" onClick={onLogout}>Logg ut</button><button className="icon-button" onClick={() => setOpen(false)} aria-label="Lukk meldinger"><X size={20} /></button></div></div>
-        <div className="message-thread" aria-live="polite">
-          {messages.length === 0 && <p className="muted">Ingen meldinger ennå.</p>}
-          {messages.map(message => <article key={message.id} className={`message-bubble ${message.sender_role === role ? 'own' : ''}`}>
-            <div className="message-meta"><span className={`message-role ${message.sender_role}`}>{message.sender_role === 'pappa' ? 'Pappa' : 'Mamma'}</span><time dateTime={message.created_at}>{dateFormat.format(new Date(message.created_at)).replace(/\.$/, '')} kl. {timeFormat.format(new Date(message.created_at))}</time></div>
-            <p>{message.body}</p>
-            <div className="message-actions">
-              {message.sender_role !== role ? <>
-                <button type="button" className={`reaction-button ${message.reaction === 'up' ? 'up active' : ''}`} aria-label="Tommel opp" aria-pressed={message.reaction === 'up'} disabled={messageBusy !== null} onClick={() => react(message, 'up')}><ThumbsUp size={18} /></button>
-                <button type="button" className={`reaction-button ${message.reaction === 'down' ? 'down active' : ''}`} aria-label="Tommel ned" aria-pressed={message.reaction === 'down'} disabled={messageBusy !== null} onClick={() => react(message, 'down')}><ThumbsDown size={18} /></button>
-              </> : <>
-                {message.reaction === 'up' && <span className="reaction-badge up" aria-label="Mottakeren svarte tommel opp" role="img"><ThumbsUp size={18} /></span>}
-                {message.reaction === 'down' && <span className="reaction-badge down" aria-label="Mottakeren svarte tommel ned" role="img"><ThumbsDown size={18} /></span>}
-                <button type="button" className="message-delete" aria-label="Slett melding" disabled={messageBusy !== null} onClick={() => deleteMessage(message)}><Trash2 size={16} /></button>
-              </>}
-            </div>
-          </article>)}
+  return <section className="mailbox" aria-label="Meldinger">
+    <div className="message-thread" ref={threadRef} aria-live="polite">
+      {messages.length === 0 && <p className="muted">Ingen meldinger ennå.</p>}
+      {messages.map(message => <article key={message.id} className={`message-bubble ${message.sender_role === role ? 'own' : ''}`}>
+        <div className="message-meta"><span className={`message-role ${message.sender_role}`}>{message.sender_role === 'pappa' ? 'Pappa' : 'Mamma'}</span><time dateTime={message.created_at}>{dateFormat.format(new Date(message.created_at)).replace(/\.$/, '')} kl. {timeFormat.format(new Date(message.created_at))}</time>{message.edited_at && <span>(redigert)</span>}</div>
+        {editingId === message.id ? <form className="message-edit" onSubmit={event => saveEdit(event, message)}>
+          <textarea aria-label="Rediger melding" value={editBody} onChange={event => setEditBody(event.target.value)} maxLength={1000} rows={3} autoFocus />
+          <div><button type="button" className="secondary" disabled={messageBusy !== null} onClick={() => setEditingId(null)}>Avbryt</button><button type="submit" className="primary" disabled={messageBusy !== null || !editBody.trim()}>Lagre</button></div>
+        </form> : <p>{message.body}</p>}
+        <div className="message-actions">
+          {message.sender_role !== role ? <>
+            <button type="button" className={`reaction-button up ${message.reaction === 'up' ? 'active' : ''}`} aria-label="Tommel opp" aria-pressed={message.reaction === 'up'} disabled={messageBusy !== null} onClick={() => react(message, 'up')}><ThumbsUp size={18} /></button>
+            <button type="button" className={`reaction-button down ${message.reaction === 'down' ? 'active' : ''}`} aria-label="Tommel ned" aria-pressed={message.reaction === 'down'} disabled={messageBusy !== null} onClick={() => react(message, 'down')}><ThumbsDown size={18} /></button>
+          </> : <>
+            {message.reaction === 'up' && <span className="reaction-badge up" aria-label="Mottakeren svarte tommel opp" role="img"><ThumbsUp size={18} /></span>}
+            {message.reaction === 'down' && <span className="reaction-badge down" aria-label="Mottakeren svarte tommel ned" role="img"><ThumbsDown size={18} /></span>}
+            <button type="button" className="message-edit-button" aria-label="Rediger melding" disabled={messageBusy !== null || editingId === message.id} onClick={() => { setEditingId(message.id); setEditBody(message.body); setError('') }}><Pencil size={16} /></button>
+            {role === 'pappa' && <button type="button" className="message-delete" aria-label="Slett melding" disabled={messageBusy !== null} onClick={() => deleteMessage(message)}><Trash2 size={16} /></button>}
+          </>}
         </div>
-        {error && <p className="error" role="alert">{error}</p>}
-        {realtimeError && <p className="error" role="alert">{realtimeError}</p>}
-        <form className="message-form" onSubmit={send}>
-          <input aria-label="Melding" placeholder="Skriv en kort melding..." value={body} onChange={event => setBody(event.target.value)} maxLength={1000} />
-          <button className="primary" type="submit" disabled={busy || !body.trim()} aria-label="Send melding"><Send size={18} /></button>
-        </form>
-      </section>
-    </div>}
-  </>
+      </article>)}
+    </div>
+    {error && <p className="error" role="alert">{error}</p>}
+    {realtimeError && <p className="error" role="alert">{realtimeError}</p>}
+    <form className="message-form" onSubmit={send}>
+      <input aria-label="Melding" placeholder="Skriv en kort melding..." value={body} onChange={event => setBody(event.target.value)} maxLength={1000} />
+      <button className="primary" type="submit" disabled={busy || !body.trim()} aria-label="Send melding"><Send size={18} /></button>
+    </form>
+  </section>
 }
