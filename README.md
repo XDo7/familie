@@ -18,7 +18,19 @@ For eksisterende prosjekter, kjør `supabase/vacation-status-migration.sql` hvis
 
 For både nye og eksisterende prosjekter, kjør også `supabase/backup-migration.sql` én gang for å aktivere cloud backup.
 
-**Viktig om tilgang:** Visitation-PIN er kun en lokal bekvemmelighetslås, ikke beskyttelse av data. Vite-variablene er offentlige, og alle med prosjektets offentlige nøkkel kan lese kalenderen og notatene direkte via Supabase. Ikke lagre sensitive opplysninger. SQL-policyene tillater alle autentiserte brukere å redigere: deaktiver offentlig registrering i Supabase Auth og opprett bare betrodde administratorkontoer. Bruk aldri en service-role-nøkkel i klienten.
+Kjør deretter `supabase/messages-migration.sql` for meldinger, Realtime og administratorbegrensede skrive- og backup-policyer. Opprett begge foreldrekontoene i Supabase Auth, og gi Pappa den **serverstyrte** `app_metadata.role`-verdien `admin` (for eksempel i SQL Editor, med riktig e-postadresse):
+
+```sql
+update auth.users
+set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb
+where email = 'pappa@example.com';
+```
+
+La Mamma være uten administratorrolle, og logg inn på nytt etter endring av metadata for å fornye JWT-tokenet. Klienten kjenner også igjen `user_metadata.role = admin` eller e-posten i `VITE_ADMIN_EMAIL`, men disse gir **ikke** skrivetilgang i databasen: `app_metadata.role` må alltid settes for Pappa. `VITE_ADMIN_EMAIL` er offentlig og må ikke brukes som en hemmelighet.
+
+**Viktig om tilgang:** Visitation-PIN er kun en lokal bekvemmelighetslås, ikke beskyttelse av data. Vite-variablene er offentlige, og alle med prosjektets offentlige nøkkel kan lese kalenderen og notatene direkte via Supabase. Meldinger er bare tilgjengelige for autentiserte kontoer, men alle slike kontoer kan lese og endre alle meldinger. Deaktiver offentlig registrering i Supabase Auth og opprett bare de betrodde foreldrekontoene. Ikke lagre sensitive opplysninger. Bruk aldri en service-role-nøkkel i klienten. Eksisterende egendefinerte, mer åpne RLS-policyer må også fjernes, siden Supabase kombinerer tillatende policyer.
+
+Begge foreldrene kan åpne Meldinger fra konvolutten, sende korte meldinger og logge ut derfra. Nye meldinger synkroniseres via Supabase Realtime og innkommende meldinger markeres som lest når panelet er åpent. Mamma har ellers bare lesetilgang til kalenderen.
 
 Administrator kan redigere dager og notater, eller lagre en 42-dagers turnus i Innstillinger. Startdatoen må være en mandag. Generering overskriver dagvalg i valgt periode, også med «Ingen», men beholder eksisterende notater. Kalenderendringer synkroniseres via Supabase Realtime.
 
