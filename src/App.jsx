@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, House, LockKeyhole, LockKeyholeOpen, Settings, X } from 'lucide-react'
 import { supabase } from './lib/supabase.js'
 import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/calendar.js'
+import { generateAnnualSchedule } from './lib/annualSchedule.js'
 
 const labels = { none: 'Ingen', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'P → M', mamma_pappa: 'M → P' }
 const choices = ['pappa', 'mamma', 'pappa_mamma', 'mamma_pappa', 'none']
@@ -93,6 +94,80 @@ function DayModal({ date, day, admin, onClose, onSave }) {
   </Modal>
 }
 
+const annualYears = [2026, 2027, 2028, 2029, 2030, 2031]
+
+async function countYear(year) {
+  const { count, error } = await supabase.from('visitation_days').select('*', { count: 'exact', head: true })
+    .gte('date', `${year}-01-01`).lte('date', `${year}-12-31`)
+  if (error) throw error
+  return count
+}
+
+function AnnualGenerator({ report }) {
+  const [counts, setCounts] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const countVersion = useRef(0)
+
+  const loadCounts = useCallback(async () => {
+    const version = ++countVersion.current
+    try {
+      const values = await Promise.all(annualYears.map(countYear))
+      if (version === countVersion.current) setCounts(Object.fromEntries(annualYears.map((year, index) => [year, values[index]])))
+    } catch (err) {
+      if (version === countVersion.current) { setCounts(null); setError(`Kunne ikke hente årsstatus: ${err.message}`) }
+    }
+  }, [])
+
+  useEffect(() => {
+    loadCounts()
+    let timer
+    const channel = supabase.channel('annual-schedule-counts').on('postgres_changes', { event: '*', schema: 'public', table: 'visitation_days' }, () => {
+      clearTimeout(timer)
+      timer = setTimeout(loadCounts, 250)
+    }).subscribe()
+    return () => { countVersion.current++; clearTimeout(timer); supabase.removeChannel(channel) }
+  }, [loadCounts])
+
+  async function generateYear(year) {
+    setBusy(true); setError(''); setMessage('')
+    try {
+      const count = await countYear(year)
+      if (count > 0 && !window.confirm(`${year} har ${count} dager. Generering overskriver dagvalg og notater i perioden. Fortsette?`)) return
+      const { error: saveError } = await supabase.from('visitation_days').upsert(generateAnnualSchedule(year), { onConflict: 'date' })
+      if (saveError) throw saveError
+      setMessage(`Årsplanen for ${year} er generert.`)
+      await Promise.all([loadCounts(), report()])
+    } catch (err) { setError(`Kunne ikke generere ${year}: ${err.message}`) }
+    finally { setBusy(false) }
+  }
+
+  async function clearYear(year) {
+    if (!window.confirm(`Fjerne alle dager og notater for ${year}?`)) return
+    setBusy(true); setError(''); setMessage('')
+    try {
+      const { error: deleteError } = await supabase.from('visitation_days').delete().gte('date', `${year}-01-01`).lte('date', `${year}-12-31`)
+      if (deleteError) throw deleteError
+      setMessage(`Årsplanen for ${year} er fjernet.`)
+      await Promise.all([loadCounts(), report()])
+    } catch (err) { setError(`Kunne ikke fjerne ${year}: ${err.message}`) }
+    finally { setBusy(false) }
+  }
+
+  return <section className="generator annual-generator">
+    <p className="eyebrow">PLANLEGG FREMOVER</p><h3>Årsplan etter turnus (1 år av gangen)</h3>
+    <p className="muted">Genererer fast 6-ukers turnus fra 18. desember 2026. Generering erstatter dagvalg og notater i perioden.</p>
+    <div className="year-list">{annualYears.map(year => <div className="year-row" key={year}>
+      <div><strong>{year}</strong><span>{counts ? `${counts[year]} dager${counts[year] ? ' utfylt' : ''}` : 'Henter status …'}</span></div>
+      <div className="year-actions"><button type="button" className="primary" disabled={busy || !counts} onClick={() => generateYear(year)}>Generer {year}</button>
+        <button type="button" className="secondary" disabled={busy || !counts} onClick={() => clearYear(year)}>Fjern {year}</button></div>
+    </div>)}</div>
+    {error && <p className="error" role="alert">{error}</p>}{message && <p className="success" role="status">{message}</p>}
+    {!counts && error && <button type="button" className="secondary" onClick={() => { setError(''); loadCounts() }}>Prøv igjen</button>}
+  </section>
+}
+
 function SettingsModal({ admin, onClose, onLogin, onLogout, report }) {
   const [pattern, setPattern] = useState(Array(42).fill('none'))
   const [start, setStart] = useState('')
@@ -148,6 +223,7 @@ function SettingsModal({ admin, onClose, onLogin, onLogout, report }) {
   return <Modal title="Innstillinger" onClose={onClose}>
     <div className="settings-account"><div><strong>{admin ? 'Redigeringsmodus' : 'Visningsmodus'}</strong><p className="muted">{admin ? 'Du er logget inn som administrator.' : 'Logg inn for å gjøre endringer.'}</p></div>
       <button className="secondary" onClick={admin ? onLogout : onLogin}>{admin ? 'Logg ut' : 'Admin innlogging'}</button></div>
+    {admin && <AnnualGenerator report={report} />}
     {admin && <div className="generator"><div className="section-title"><div><p className="eyebrow">PLANLEGG FREMOVER</p><h3>6-ukers turnus</h3></div></div>
       <p className="muted">Trykk på en dag for å endre den. Mønsteret gjentas hver sjette uke.</p>
       <div className="pattern-header"><span />{weekdays.map(day => <span key={day}>{day}</span>)}</div>
