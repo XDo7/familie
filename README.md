@@ -18,13 +18,15 @@ For eksisterende prosjekter, kjør `supabase/vacation-status-migration.sql` hvis
 
 **Viktig om tilgang:** Visitation-PIN er kun en lokal bekvemmelighetslås, ikke beskyttelse av data. Vite-variablene er offentlige, og alle med prosjektets offentlige nøkkel kan lese kalenderen og notatene direkte via Supabase. Ikke lagre sensitive opplysninger. SQL-policyene tillater alle autentiserte brukere å redigere: deaktiver offentlig registrering i Supabase Auth og opprett bare betrodde administratorkontoer. Bruk aldri en service-role-nøkkel i klienten.
 
-Administrator kan redigere dager og notater, eller lagre en 42-dagers turnus i Innstillinger. Startdatoen må være en mandag. Generering overskriver dagvalg i valgt periode, også med «Ingen», men beholder eksisterende notater. Byttedager telles separat i månedsoversikten. Kalenderendringer synkroniseres via Supabase Realtime.
+Administrator kan redigere dager og notater, eller lagre en 42-dagers turnus i Innstillinger. Startdatoen må være en mandag. Generering overskriver dagvalg i valgt periode, også med «Ingen», men beholder eksisterende notater. Kalenderendringer synkroniseres via Supabase Realtime.
 
 Trykk på en dato for å se status og notat i kortet under kalenderen. Administrator kan også redigere den valgte dagen direkte i kortet.
 
 I Innstillinger kan administrator legge til, redigere, flytte og slette ferier for Pappa eller Mamma. Begge datoer er inkludert, og ferien ligger oppå dagvalg og notater uten å endre dem. Ved overlapp vises den sist opprettede ferien. Prikken viser lagret dagvalg (grønn for Pappa eller byttedag, gul for Mamma); uten dagvalg vises ingen prikk. Gamle feriedager som allerede er lagret direkte i kalenderen blir ikke automatisk konvertert: deres tidligere overskrevne dagvalg og notater kan ikke gjenopprettes, og prikken viser fortsatt den faste grunnturnusen. De kan redigeres enkeltvis i dagskortet. Norske helligdager markeres med rød kant og navn i dagsdetaljene.
 
 Administrator kan også legge til, redigere og slette ukentlige eller enkeltstående fritidsaktiviteter. Ukentlige aktiviteter kan begrenses med en valgfri inkluderende datoperiode. En turkis prikk markerer aktiviteter i kalenderen, med detaljer i dagskortet. Ferier og aktiviteter synkroniseres via Supabase Realtime.
+
+Listen over kommende hendelser viser inntil 20 oppføringer de neste 12 månedene: ferieperioder, enkeltaktiviteter, julaften, nyttårsaften, sommerferiefristen og spesielle byttedager eller egendefinerte notater. Vanlige turnusnotater og ukentlige aktiviteter vises ikke i listen.
 
 I Innstillinger kan administrator også generere eller fjerne en fast årsplan for hvert år fra 2026 til 2031. Planen starter 18. desember 2026 og følger en seksukers turnus forankret 21. desember 2026, uavhengig av hvilke andre år som er generert. Årsgenerering erstatter både dagvalg og notater i den genererte perioden; fjerning sletter alle dager og notater i det valgte kalenderåret. Eksisterende data bekreftes før overskriving eller sletting.
 

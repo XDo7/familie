@@ -1,0 +1,74 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { generateAnnualSchedule } from './annualSchedule.js'
+import { isGenericScheduleNote, upcomingItems } from './upcoming.js'
+
+const byDate = rows => Object.fromEntries(rows.map(row => [row.date, row]))
+
+test('excludes routine generated days but keeps special swaps and required dates', () => {
+  const rows = generateAnnualSchedule(2027)
+  const items = upcomingItems(byDate(rows), [], [], '2027-01-01')
+  const dates = items.map(item => item.date)
+  assert.ok(dates.includes('2027-03-05'))
+  assert.equal(items.find(item => item.date === '2027-03-05').badge, 'Byttedag M → P')
+  assert.ok(dates.includes('2027-04-01'))
+  assert.ok(dates.includes('2027-12-24'))
+  assert.ok(upcomingItems(byDate(rows), [], [], '2027-12-25').some(item => item.date === '2027-12-31'))
+  assert.ok(!dates.includes('2027-01-22'))
+  assert.ok(!dates.includes('2027-03-06'))
+  assert.ok(!dates.includes('2027-03-07'))
+  assert.ok(!dates.includes('2027-07-10'))
+})
+
+test('excludes conditional handover templates and generic summer notes on ordinary days', () => {
+  const items = upcomingItems(byDate(generateAnnualSchedule(2028)), [], [], '2028-01-01')
+  assert.ok(!items.some(item => item.note?.includes('ved ferie/planleggingsdag')))
+  assert.ok(!items.some(item => item.date === '2028-07-08' || item.date === '2028-07-09'))
+  assert.ok(isGenericScheduleNote('  Helg 3: noe'))
+  assert.ok(isGenericScheduleNote('Dette er en Vanlig skoleuke'))
+})
+
+test('keeps custom weekend notes, special swaps and special dates without stored days', () => {
+  const days = byDate([
+    { date: '2027-01-02', status: 'pappa', note: 'Bursdag' },
+    { date: '2027-01-03', status: 'mamma', note: 'Helg 2: Vinterferie kl. 16.00' },
+    { date: '2027-01-04', status: 'pappa_mamma', note: 'Helg 2: Vinterferie kl. 16.00' },
+    { date: '2027-01-05', status: 'mamma_pappa', note: 'Hentes tidligere' },
+    { date: '2027-01-06', status: 'mamma_pappa', note: null },
+    { date: '2027-01-07', status: 'mamma', note: 'Ferie hos Mamma' },
+  ])
+  const items = upcomingItems(days, [], [], '2027-01-01')
+  assert.deepEqual(items.map(item => [item.date, item.badge]), [
+    ['2027-01-02', 'Notat'], ['2027-01-04', 'Byttedag P → M'], ['2027-01-05', 'Byttedag M → P'],
+    ['2027-04-01', 'Høytid'], ['2027-12-24', 'Høytid'], ['2027-12-31', 'Høytid'],
+  ])
+})
+
+test('lists each ongoing or upcoming vacation once and only single activities within 12 months', () => {
+  const vacations = [
+    { id: 'ongoing', start_date: '2027-01-01', end_date: '2027-01-12', parent: 'pappa' },
+    { id: 'future', start_date: '2027-07-10', end_date: '2027-07-24', parent: 'mamma' },
+    { id: 'past', start_date: '2026-12-01', end_date: '2027-01-09', parent: 'pappa' },
+    { id: 'late', start_date: '2028-01-10', end_date: '2028-01-15', parent: 'pappa' },
+  ]
+  const activities = [
+    { id: 'single', schedule_type: 'single', specific_date: '2027-01-11' },
+    { id: 'weekly', schedule_type: 'weekly', day_of_week: 1 },
+    { id: 'late', schedule_type: 'single', specific_date: '2028-01-10' },
+  ]
+  const items = upcomingItems({}, vacations, activities, '2027-01-10')
+  assert.deepEqual(items.filter(item => item.vacation).map(item => item.vacation.id), ['ongoing', 'future'])
+  assert.deepEqual(items.filter(item => item.activity).map(item => item.activity.id), ['single'])
+})
+
+test('sorts all types before applying the 20-item cap and handles leap days', () => {
+  const activities = Array.from({ length: 25 }, (_, index) => ({
+    id: `${index}`, schedule_type: 'single', specific_date: `2028-03-${String(index + 1).padStart(2, '0')}`,
+  })).reverse()
+  activities.push({ id: 'boundary', schedule_type: 'single', specific_date: '2029-02-28' })
+  const items = upcomingItems({}, [], activities, '2028-02-29')
+  assert.equal(items.length, 20)
+  assert.equal(items[0].date, '2028-03-01')
+  assert.equal(items.at(-1).date, '2028-03-20')
+  assert.ok(!upcomingItems({}, [], [activities.at(-1)], '2028-02-29').some(item => item.activity))
+})
