@@ -20,6 +20,20 @@ test('excludes routine generated days but keeps special swaps and required dates
   assert.ok(!dates.includes('2027-07-10'))
 })
 
+test('keeps holiday handovers and custom notes without listing routine weekend copies', () => {
+  const days = byDate(generateAnnualSchedule(2027))
+  days['2027-05-01'].note = '17. mai-forberedelser'
+  const items = upcomingItems(days, [], [], '2027-01-01')
+  for (const date of ['2027-03-26', '2027-04-01', '2027-05-01', '2027-12-24', '2027-12-31']) {
+    assert.ok(items.some(item => item.date === date), date)
+  }
+  assert.match(items.find(item => item.date === '2027-03-26').note, /Påskeferie/)
+  assert.equal(items.find(item => item.date === '2027-05-01').note, '17. mai-forberedelser')
+  for (const date of ['2027-03-27', '2027-03-28', '2027-04-17', '2027-04-18']) {
+    assert.ok(!items.some(item => item.date === date), date)
+  }
+})
+
 test('excludes conditional handover templates and generic summer notes on ordinary days', () => {
   const items = upcomingItems(byDate(generateAnnualSchedule(2028)), [], [], '2028-01-01')
   assert.ok(!items.some(item => item.note?.includes('ved ferie/planleggingsdag')))

@@ -22,3 +22,16 @@ test('fixed and Easter-based holidays are calculated for different years', () =>
   assert.equal(norwegianHolidays(2028).get('2028-04-16'), '1. påskedag')
   assert.equal(days.get('2027-03-27'), undefined)
 })
+
+test('moving holidays follow Easter across March and April', () => {
+  for (const [year, easter, ascension, pentecostMonday] of [
+    [2024, '2024-03-31', '2024-05-09', '2024-05-20'],
+    [2025, '2025-04-20', '2025-05-29', '2025-06-09'],
+    [2038, '2038-04-25', '2038-06-03', '2038-06-14'],
+  ]) {
+    const days = norwegianHolidays(year)
+    assert.equal(days.get(easter), '1. påskedag')
+    assert.equal(days.get(ascension), 'Kristi himmelfartsdag')
+    assert.equal(days.get(pentecostMonday), '2. pinsedag')
+  }
+})
