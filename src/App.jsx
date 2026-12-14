@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, LockKeyhole, LockKeyholeOpen, Settings, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Lock, Settings, X } from 'lucide-react'
 import AppLogo from './components/AppLogo.jsx'
 import { supabase } from './lib/supabase.js'
 import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/calendar.js'
@@ -344,9 +344,9 @@ export default function App() {
   }
   if (!unlocked) return <PinScreen onUnlock={() => setUnlocked(true)} />
   return <main className="app-shell">
-    <header className="header"><div className="header-brand"><AppLogo size={48} /><div><p className="eyebrow">VISITATION</p><h1>KALENDER</h1></div></div>
-      <div className="header-actions"><button className={`mode-pill ${admin ? 'active' : ''}`} onClick={() => setModal(admin ? 'settings' : 'login')}>{admin ? <LockKeyholeOpen size={15} /> : <LockKeyhole size={15} />}<span>{admin ? 'Rediger' : 'Visning'}</span></button><button className="icon-button settings-button" aria-label="Innstillinger" onClick={() => setModal('settings')}><Settings size={19} /></button></div></header>
-    <div className="intro"><p className="eyebrow">SAMMEN OM HVERDAGEN</p><h2>Vår kalender<span>.</span></h2><p>En oversikt over tiden vi deler.</p></div>
+    <header className="header"><div className="header-brand"><AppLogo size={96} /><h1>VISITATION</h1></div>
+      <div className="header-actions"><button className="icon-button settings-button" aria-label={admin ? 'Innstillinger' : 'Admin innlogging'} onClick={() => setModal(admin ? 'settings' : 'login')}>{admin ? <Settings size={20} /> : <Lock size={20} />}</button></div></header>
+    <div className="intro"><p className="eyebrow">SAMMEN OM EN GOD LØSNING</p><h2>Vår kalender<span>.</span></h2><p>En oversikt over tiden vi deler.</p></div>
     {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
     {error && <div className="notice" role="alert">{error}</div>}
     <section className="calendar-card" aria-label="Kalender">
