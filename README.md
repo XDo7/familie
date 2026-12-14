@@ -24,11 +24,13 @@ Kjør deretter `supabase/messages-migration.sql` for meldinger, Realtime og admi
 
 Kjør så `supabase/messages-reactions-migration.sql` for reaksjoner, sletting og automatisk opprydding. Migrasjonen sletter eldre meldinger hvis samtalen allerede har mer enn 100 meldinger.
 
-Kjør til slutt `supabase/messages-editing-migration.sql` for redigering og tilgangsbegrensning. Endre begge e-postadressene i funksjonen `parent_message_role` til de samme verdiene som `VITE_ADMIN_EMAIL` og `VITE_MAMMA_EMAIL` før SQL-en kjøres, og kjør migrasjonen på nytt hvis adressene endres.
+Kjør deretter `supabase/messages-editing-migration.sql` for redigering og tilgangsbegrensning. Endre begge e-postadressene i funksjonen `parent_message_role` til de samme verdiene som `VITE_ADMIN_EMAIL` og `VITE_MAMMA_EMAIL` før SQL-en kjøres, og kjør migrasjonen på nytt hvis adressene endres.
+
+Kjør til slutt `supabase/messages-admin-delete-migration.sql` for å la Pappa slette meldinger fra begge foreldre. Kjør denne på nytt etter eventuell gjenkjøring av `messages-editing-migration.sql`.
 
 **Viktig om tilgang:** Visitation-PIN er kun en lokal bekvemmelighetslås, ikke beskyttelse av data. Vite-variablene er offentlige, og alle med prosjektets offentlige nøkkel kan lese kalenderen og notatene direkte via Supabase. Alle autentiserte kontoer kan lese meldinger, men bare de konfigurerte foreldrekontoene kan endre dem. Deaktiver offentlig registrering i Supabase Auth og opprett bare de betrodde foreldrekontoene. Ikke lagre sensitive opplysninger. Bruk aldri en service-role-nøkkel i klienten. Eksisterende egendefinerte, mer åpne RLS-policyer må også fjernes, siden Supabase kombinerer tillatende policyer.
 
-Begge foreldrene kan åpne Meldinger fra konvolutten, sende og redigere egne meldinger, reagere på innkommende meldinger og logge ut derfra. Bare Pappa kan slette egne meldinger. Samtalen beholder de 100 nyeste meldingene. Endringer synkroniseres via Supabase Realtime og innkommende meldinger markeres som lest når visningen er åpen. Mamma har ellers bare lesetilgang til kalenderen.
+Begge foreldrene kan åpne Meldinger fra konvolutten, sende og redigere egne meldinger og reagere på innkommende meldinger. Mamma kan logge ut fra Meldinger, mens Pappa logger ut fra Innstillinger. Pappa kan velge «Rediger» i Meldinger for å slette meldinger fra begge foreldre. Samtalen beholder de 100 nyeste meldingene. Endringer synkroniseres via Supabase Realtime og innkommende meldinger markeres som lest når visningen er åpen. Mamma har ellers bare lesetilgang til kalenderen.
 
 Administrator kan redigere dager og notater, eller lagre en 42-dagers turnus i Innstillinger. Startdatoen må være en mandag. Generering overskriver dagvalg i valgt periode, også med «Ingen», men beholder eksisterende notater. Kalenderendringer synkroniseres via Supabase Realtime.
 
