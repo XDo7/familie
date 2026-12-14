@@ -68,7 +68,7 @@ export default function Mailbox({ user, role, onLogout }) {
     if (!trimmed || busy) return
     setBusy(true)
     setError('')
-    const { error: sendError } = await supabase.from('parent_messages').insert({ sender_role: role, sender_email: user.email || null, body: trimmed })
+    const { error: sendError } = await supabase.from('parent_messages').insert({ sender_role: role, body: trimmed })
     setBusy(false)
     if (sendError) setError(`Kunne ikke sende meldingen: ${sendError.message}`)
     else { setBody(''); refreshRef.current() }

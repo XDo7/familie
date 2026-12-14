@@ -6,7 +6,7 @@ import Mailbox from './components/Mailbox.jsx'
 import { ActivitySettings, VacationSettings } from './components/OverlaySettings.jsx'
 import SettingsSection from './components/SettingsSection.jsx'
 import { supabase } from './lib/supabase.js'
-import { isAdmin } from './lib/parentMessages.js'
+import { parentRole } from './lib/parentMessages.js'
 import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/calendar.js'
 import { baseRotationStatus, generateAnnualSchedule } from './lib/annualSchedule.js'
 import { vacationStatuses } from './lib/vacation.js'
@@ -20,6 +20,8 @@ const choices = ['pappa', 'mamma', 'pappa_mamma', 'mamma_pappa', 'none']
 const dayChoices = ['pappa', 'mamma', 'pappa_mamma', 'mamma_pappa', 'none']
 const isSwapStatus = status => status === 'pappa_mamma' || status === 'mamma_pappa'
 const familyPin = import.meta.env.VITE_FAMILY_PIN || '1234'
+const adminEmail = import.meta.env.VITE_ADMIN_EMAIL?.trim() || 'pappa@visitation.local'
+const mammaEmail = import.meta.env.VITE_MAMMA_EMAIL?.trim() || 'mamma@visitation.local'
 const monthFormat = new Intl.DateTimeFormat('nb-NO', { month: 'long', year: 'numeric' })
 const dateFormat = new Intl.DateTimeFormat('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 const shortDateFormat = new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -60,7 +62,7 @@ function PinScreen({ onUnlock }) {
 }
 
 function Login({ onClose }) {
-  const [email, setEmail] = useState('')
+  const [role, setRole] = useState('pappa')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -68,7 +70,7 @@ function Login({ onClose }) {
     event.preventDefault()
     if (!supabase) { setError('Supabase er ikke konfigurert.'); return }
     setBusy(true)
-    const { error: loginError } = await supabase.auth.signInWithPassword({ email, password })
+    const { error: loginError } = await supabase.auth.signInWithPassword({ email: role === 'pappa' ? adminEmail : mammaEmail, password })
     setBusy(false)
     if (loginError) setError(`Innlogging feilet: ${loginError.message}`)
     else onClose()
@@ -76,7 +78,9 @@ function Login({ onClose }) {
   return <Modal title="Foreldre-innlogging" onClose={onClose}>
     <p className="muted modal-intro">Logg inn for å se meldinger.</p>
     <form className="form-stack" onSubmit={submit}>
-      <label>E-post<input type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required /></label>
+      <div className="login-roles" role="group" aria-label="Velg forelder">
+        {['pappa', 'mamma'].map(option => <button type="button" key={option} aria-pressed={role === option} className={role === option ? 'selected' : ''} onClick={() => setRole(option)}>{option === 'pappa' ? 'Pappa' : 'Mamma'}</button>)}
+      </div>
       <label>Passord<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" disabled={busy}>{busy ? 'Logger inn …' : 'Logg inn'}</button>
@@ -293,8 +297,8 @@ export default function App() {
   const [loading, setLoading] = useState(Boolean(supabase))
   const refreshVersion = useRef(0)
   const user = session?.user
-  const adminEmail = import.meta.env.VITE_ADMIN_EMAIL
-  const admin = isAdmin(user, adminEmail)
+  const role = parentRole(user, adminEmail, mammaEmail)
+  const admin = role === 'pappa'
   const refresh = useCallback(async () => {
     if (!supabase) return
     const version = ++refreshVersion.current
@@ -336,7 +340,7 @@ export default function App() {
     })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
-      if (!isAdmin(nextSession?.user, adminEmail)) setSettingsOpen(false)
+      if (parentRole(nextSession?.user, adminEmail, mammaEmail) !== 'pappa') setSettingsOpen(false)
     })
     let refreshTimer
     const changed = () => {
@@ -353,7 +357,7 @@ export default function App() {
     })
     refresh()
     return () => { active = false; clearTimeout(refreshTimer); refreshVersion.current++; subscription.unsubscribe(); supabase.removeChannel(channel) }
-  }, [unlocked, refresh, adminEmail])
+  }, [unlocked, refresh])
   const tiles = useMemo(() => monthDays(month), [month])
   const holidays = useMemo(() => norwegianHolidays(month.getFullYear()), [month])
   const today = dateKey(new Date())
@@ -386,7 +390,7 @@ export default function App() {
         <h2 className="header-title">{settingsOpen ? 'Settings' : 'Vår kalender'}<span>.</span></h2>
       </div>
       <div className="header-actions">
-        {user ? <Mailbox key={`${user.id}-${admin}`} user={user} role={admin ? 'pappa' : 'mamma'} onLogout={logout} /> : <button className="icon-button" aria-label="Foreldre-innlogging" onClick={() => setModal('login')}><Lock size={20} /></button>}
+        {role ? <Mailbox key={`${user.id}-${role}`} user={user} role={role} onLogout={logout} /> : <button className="icon-button" aria-label="Foreldre-innlogging" onClick={() => setModal('login')}><Lock size={20} /></button>}
         {admin && <button className={`icon-button settings-button${settingsOpen ? ' active' : ''}`} aria-label="Innstillinger" aria-pressed={settingsOpen} onClick={() => setSettingsOpen(open => !open)}><Settings size={20} /></button>}
       </div>
     </header>

@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { hasUnreadMessages, isAdmin } from './parentMessages.js'
+import { hasUnreadMessages, parentRole } from './parentMessages.js'
 
-test('only recognized administrator identities enable the admin interface', () => {
-  assert.equal(isAdmin(null, 'pappa@example.com'), false)
-  assert.equal(isAdmin({ email: 'mamma@example.com' }, 'pappa@example.com'), false)
-  assert.equal(isAdmin({ user_metadata: { role: 'admin' } }), true)
-  assert.equal(isAdmin({ app_metadata: { role: 'admin' } }), true)
-  assert.equal(isAdmin({ email: 'Pappa@example.com' }, ' pappa@example.com '), true)
-  assert.equal(isAdmin({ email: '' }, ''), false)
+test('only configured parent emails determine the role, not metadata', () => {
+  const role = user => parentRole(user, ' pappa@example.com ', 'mamma@example.com')
+  assert.equal(role(null), null)
+  assert.equal(role({ email: 'Pappa@example.com' }), 'pappa')
+  assert.equal(role({ email: 'mamma@example.com', user_metadata: { role: 'admin' } }), 'mamma')
+  assert.equal(role({ email: 'other@example.com', app_metadata: { role: 'admin' } }), null)
+  assert.equal(role({ email: '' }), null)
 })
 
 test('unread notifications only count unread messages from the other parent', () => {

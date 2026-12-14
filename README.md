@@ -18,15 +18,9 @@ For eksisterende prosjekter, kjør `supabase/vacation-status-migration.sql` hvis
 
 For både nye og eksisterende prosjekter, kjør også `supabase/backup-migration.sql` én gang for å aktivere cloud backup.
 
-Kjør deretter `supabase/messages-migration.sql` for meldinger, Realtime og administratorbegrensede skrive- og backup-policyer. Opprett begge foreldrekontoene i Supabase Auth, og gi Pappa den **serverstyrte** `app_metadata.role`-verdien `admin` (for eksempel i SQL Editor, med riktig e-postadresse):
+Opprett foreldrekontoene i Supabase Auth med passord. Standardadressene er `pappa@visitation.local` og `mamma@visitation.local`; andre adresser konfigureres med henholdsvis `VITE_ADMIN_EMAIL` og `VITE_MAMMA_EMAIL`. Foreldrene velger rolle og skriver bare passord ved innlogging. Adressene må være ulike.
 
-```sql
-update auth.users
-set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb
-where email = 'pappa@example.com';
-```
-
-La Mamma være uten administratorrolle, og logg inn på nytt etter endring av metadata for å fornye JWT-tokenet. Klienten kjenner også igjen `user_metadata.role = admin` eller e-posten i `VITE_ADMIN_EMAIL`, men disse gir **ikke** skrivetilgang i databasen: `app_metadata.role` må alltid settes for Pappa. `VITE_ADMIN_EMAIL` er offentlig og må ikke brukes som en hemmelighet.
+Kjør deretter `supabase/messages-migration.sql` for meldinger, Realtime og administratorbegrensede skrive- og backup-policyer. Hvis Pappa bruker en annen adresse enn standardadressen, endre `admin_email` i migrasjonen til samme adresse som `VITE_ADMIN_EMAIL` før SQL-en kjøres. Kjør migrasjonen på nytt ved endring av administratoradresse. Variablene er offentlige og må ikke brukes som hemmeligheter.
 
 **Viktig om tilgang:** Visitation-PIN er kun en lokal bekvemmelighetslås, ikke beskyttelse av data. Vite-variablene er offentlige, og alle med prosjektets offentlige nøkkel kan lese kalenderen og notatene direkte via Supabase. Meldinger er bare tilgjengelige for autentiserte kontoer, men alle slike kontoer kan lese og endre alle meldinger. Deaktiver offentlig registrering i Supabase Auth og opprett bare de betrodde foreldrekontoene. Ikke lagre sensitive opplysninger. Bruk aldri en service-role-nøkkel i klienten. Eksisterende egendefinerte, mer åpne RLS-policyer må også fjernes, siden Supabase kombinerer tillatende policyer.
 
