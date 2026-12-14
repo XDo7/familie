@@ -32,6 +32,18 @@ Kjør til slutt `supabase/messages-admin-delete-migration.sql` for å la Pappa s
 
 Begge foreldrene kan åpne Meldinger fra konvolutten, sende og redigere egne meldinger og reagere på innkommende meldinger. Mamma kan logge ut fra Meldinger, mens Pappa logger ut fra Innstillinger. Pappa kan velge «Rediger» i Meldinger for å slette meldinger fra begge foreldre. Samtalen beholder de 100 nyeste meldingene. Endringer synkroniseres via Supabase Realtime og innkommende meldinger markeres som lest når visningen er åpen. Mamma har ellers bare lesetilgang til kalenderen.
 
+### Pushvarsler for meldinger
+
+Push krever HTTPS (eller localhost), nettleserstøtte og følgende oppsett:
+
+1. Kjør `supabase/push-migration.sql` etter `messages-editing-migration.sql`. Foreldrerollene kontrolleres mot `parent_message_role()`, så e-postadressene der må være riktige.
+2. Generer et VAPID-nøkkelpar, for eksempel med `npx web-push generate-vapid-keys`. Sett den offentlige nøkkelen som `VITE_VAPID_PUBLIC_KEY` i appens byggemiljø og bygg/deployer appen på nytt. Uten nøkkelen er varselknappen deaktivert.
+3. Sett Edge Function-hemmelighetene `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (for eksempel `mailto:admin@visitation.app`) og `PUSH_WEBHOOK_SECRET` i Supabase. Bruk en lang, tilfeldig hemmelighet for webhooks. `SUPABASE_URL` og `SUPABASE_SERVICE_ROLE_KEY` er normalt tilgjengelige i Edge Functions. Den private nøkkelen, service-role-nøkkelen og webhook-hemmeligheten må aldri legges i Vite-variabler eller klientkode.
+4. Deploy `notify-parent-message` med `supabase functions deploy notify-parent-message --no-verify-jwt`. Opprett en Supabase Database Webhook for `INSERT` på `public.parent_messages`, med POST til `https://<project-ref>.supabase.co/functions/v1/notify-parent-message` og HTTP-header `Authorization: Bearer <PUSH_WEBHOOK_SECRET>`. Funksjonen validerer selv denne hemmeligheten; uten den avvises forespørselen. Kontroller webhook- og funksjonslogger ved leveringsfeil. Gjentatte webhook-forsøk kan gi dupliserte varsler.
+5. Hver forelder åpner Meldinger på sin egen enhet, trykker på bjellen og tillater varsler. På iOS/iPadOS 16.4 eller nyere må appen først legges til på Hjem-skjermen via **Del → Legg til på Hjem-skjerm** og åpnes derfra. Android støtter Chrome og installert PWA.
+
+Varsler viser inntil 100 tegn av meldingen på enhetens låseskjerm. Slå dem av med bjellen på hver enhet; vanlig utlogging fjerner også abonnementet på den aktuelle enheten før økten avsluttes. Dersom oppryddingen feiler, blir utloggingen avbrutt slik at den kan forsøkes på nytt. Andre enheter påvirkes ikke. Abonnementer som push-tjenesten har utløpt, slettes automatisk.
+
 Administrator kan redigere dager og notater, eller lagre en 42-dagers turnus i Innstillinger. Startdatoen må være en mandag. Generering overskriver dagvalg i valgt periode, også med «Ingen», men beholder eksisterende notater. Kalenderendringer synkroniseres via Supabase Realtime.
 
 Administrator åpner og lukker Innstillinger med tannhjulet i toppteksten. Seksjonene åpnes ved å trykke på overskriften, og er lukket hver gang Innstillinger åpnes.
