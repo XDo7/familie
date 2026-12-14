@@ -1,9 +1,23 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { generateAnnualSchedule } from './annualSchedule.js'
+import { baseRotationStatus, generateAnnualSchedule } from './annualSchedule.js'
 
 const byDate = rows => Object.fromEntries(rows.map(row => [row.date, row]))
 const warning = 'OBS: Samme forelder 2 år på rad i turnus – den andre forelderen har rett til bytte (kl. 12.00 til kl. 12.00 neste dag)'
+
+test('the six-week cycle starts on Monday and repeats across the year boundary', () => {
+  for (const [date, status] of [
+    ['2026-12-20', 'pappa'],
+    ['2026-12-21', 'pappa_mamma'],
+    ['2026-12-25', 'mamma'],
+    ['2027-01-01', 'mamma_pappa'],
+    ['2027-01-08', 'mamma'],
+    ['2027-01-15', 'mamma'],
+    ['2027-01-22', 'mamma_pappa'],
+    ['2027-01-29', 'mamma_pappa'],
+    ['2027-02-01', 'pappa_mamma'],
+  ]) assert.equal(baseRotationStatus(date), status, date)
+})
 
 test('annual schedules contain only the selected calendar year, including leap day', () => {
   for (const [year, length, first] of [[2026, 14, '2026-12-18'], [2027, 365, '2027-01-01'], [2028, 366, '2028-01-01'], [2029, 365, '2029-01-01'], [2030, 365, '2030-01-01'], [2031, 365, '2031-01-01']]) {

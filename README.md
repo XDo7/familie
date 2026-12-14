@@ -12,6 +12,8 @@ cp .env.example .env.local
 npm run dev
 ```
 
+Kjør `npm test` for enhetstestene og `npm run build` for produksjonsbygg. GitHub Actions kjører disse kontrollene (og eventuell lint) for alle pull requests og ved push til `main`. For å kreve at kontrollene består før fletting må repositoryets branch protection eller ruleset konfigureres separat.
+
 Sett `VITE_SUPABASE_URL` og `VITE_SUPABASE_ANON_KEY` til prosjektets URL og offentlige anon/publishable-nøkkel. Kjør `supabase/schema.sql` i Supabase SQL Editor på et nytt prosjekt, og opprett en administrator i Supabase Auth. Sett eventuelt `VITE_FAMILY_PIN` til en firesifret kode (standard `1234`). Start utviklingsserveren på nytt etter endringer i miljøvariablene.
 
 For eksisterende prosjekter, kjør `supabase/vacation-status-migration.sql` hvis den ikke allerede er kjørt, og deretter `supabase/overlays-migration.sql` én gang i SQL Editor før den nye versjonen tas i bruk.
