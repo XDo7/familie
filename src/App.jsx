@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, Lock, Mail, Settings, X } from 'lucide-react'
+import { Cake, ChevronDown, ChevronLeft, ChevronRight, Lock, Mail, Settings, X } from 'lucide-react'
 import AppLogo from './components/AppLogo.jsx'
 import BackupSettings from './components/BackupSettings.jsx'
 import Mailbox, { useParentMessages } from './components/Mailbox.jsx'
@@ -15,6 +15,7 @@ import { activitiesForDate, vacationForDate } from './lib/overlays.js'
 import { upcomingItems } from './lib/upcoming.js'
 import { getTodayStaySummary } from './lib/staySummary.js'
 import { norwegianHolidays } from './utils/norwegianHolidays.js'
+import { getSpecialDay } from './utils/specialDays.js'
 
 const labels = { none: 'Ingen', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'P → M', mamma_pappa: 'M → P', pappa_ferie: 'Pappa ferie', mamma_ferie: 'Mamma ferie' }
 const statusLabels = { none: 'Ingen registrering', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'Byttedag (Pappa → Mamma)', mamma_pappa: 'Byttedag (Mamma → Pappa)', pappa_ferie: 'Pappa ferie', mamma_ferie: 'Mamma ferie' }
@@ -122,6 +123,7 @@ function DayCard({ date, day, holiday, vacation, activities, admin, onSave, stay
       <span className={`status-badge ${currentStatus}`}>{statusLabels[currentStatus]}</span>
     </div>
     {holiday && <p className="holiday-badge">Helligdag: {holiday}</p>}
+    {getSpecialDay(date) && <p className="birthday-badge"><Cake size={14} aria-hidden="true" /> Bursdag</p>}
     {vacation && <p className={`vacation-badge ${vacation.parent}_ferie`}>Ferie hos {vacation.parent === 'pappa' ? 'Pappa' : 'Mamma'}{vacation.title ? ` · ${vacation.title}` : ''}</p>}
     {activities.length > 0 && <div className="day-activities"><p className="eyebrow">FRITIDSAKTIVITETER</p>{activities.map(activity => <div className="activity-row" key={activity.id}><strong>{activity.title}</strong>{(activity.time_label || activity.location) && <span>{[activity.time_label, activity.location].filter(Boolean).join(' · ')}</span>}</div>)}</div>}
     <div className="day-note"><p className="eyebrow">NOTAT</p><p className={day?.note ? '' : 'muted'}>{day?.note || 'Ingen notater for denne dagen'}</p></div>
@@ -479,10 +481,10 @@ export default function App() {
       <div className="calendar-grid">{tiles.map((date, index) => {
         if (!date) return <div key={`empty-${index}`} />
         const key = dateKey(date); const day = days[key]; const vacation = vacationForDate(vacations, key); const dayActivities = activitiesForDate(activities, key)
-        const status = vacation ? `${vacation.parent}_ferie` : day?.status || 'none'; const isSwap = isSwapStatus(status); const isVacation = vacationStatuses.includes(status); const holiday = holidays.get(key)
+        const status = vacation ? `${vacation.parent}_ferie` : day?.status || 'none'; const isSwap = isSwapStatus(status); const isVacation = vacationStatuses.includes(status); const holiday = holidays.get(key); const specialDay = getSpecialDay(key)
         const base = isVacation ? (vacationStatuses.includes(day?.status) ? baseRotationStatus(key) : day?.status) : null
         const baseColor = base === 'mamma' ? 'mamma' : base === 'pappa' || isSwapStatus(base) ? 'pappa' : null
-        return <button key={key} className={`day-tile ${status} ${dayActivities.length ? 'has-activity' : ''} ${holiday ? 'holiday' : ''} ${key === today ? 'today' : ''} ${key === selectedDate ? 'selected-day' : ''}`} onClick={() => setSelectedDate(key)} aria-pressed={key === selectedDate} aria-label={`${dateFormat.format(date)}, ${isSwap ? `byttedag ${labels[status]}` : labels[status]}${holiday ? `, helligdag: ${holiday}` : ''}${isVacation && baseColor ? `, grunnplan: ${statusLabels[base]}` : ''}${day?.note ? ', har notat' : ''}${dayActivities.length ? `, ${dayActivities.length} ${dayActivities.length === 1 ? 'aktivitet' : 'aktiviteter'}` : ''}`}><span className="day-number">{date.getDate()}</span>{status !== 'none' && <span className="day-label">{isSwap ? <>Byttedag <small>{labels[status]}</small></> : isVacation ? 'Ferie' : labels[status]}</span>}{isVacation && baseColor && <span className={`rotation-dot ${baseColor}`} />}{day?.note && <span className="note-dot" />}{dayActivities.length > 0 && <span className="activity-dot" />}</button>
+        return <button key={key} className={`day-tile ${status} ${dayActivities.length ? 'has-activity' : ''} ${specialDay ? 'has-birthday' : ''} ${holiday ? 'holiday' : ''} ${key === today ? 'today' : ''} ${key === selectedDate ? 'selected-day' : ''}`} onClick={() => setSelectedDate(key)} aria-pressed={key === selectedDate} aria-label={`${dateFormat.format(date)}, ${isSwap ? `byttedag ${labels[status]}` : labels[status]}${specialDay ? `, ${specialDay.label}` : ''}${holiday ? `, helligdag: ${holiday}` : ''}${isVacation && baseColor ? `, grunnplan: ${statusLabels[base]}` : ''}${day?.note ? ', har notat' : ''}${dayActivities.length ? `, ${dayActivities.length} ${dayActivities.length === 1 ? 'aktivitet' : 'aktiviteter'}` : ''}`}><span className="day-number">{date.getDate()}</span>{specialDay && <span className="birthday-icon"><Cake size={12} aria-hidden="true" /></span>}{status !== 'none' && <span className="day-label">{isSwap ? <>Byttedag <small>{labels[status]}</small></> : isVacation ? 'Ferie' : labels[status]}</span>}{isVacation && baseColor && <span className={`rotation-dot ${baseColor}`} />}{day?.note && <span className="note-dot" />}{dayActivities.length > 0 && <span className="activity-dot" />}</button>
       })}</div>
       <div className="legend"><span><i className="dot pappa" />Pappa</span><span><i className="dot mamma" />Mamma</span><span><i className="dot pappa_mamma" />Byttedag</span><span><i className="dot pappa_ferie" />Ferie (Pappa)</span><span><i className="dot mamma_ferie" />Ferie (Mamma)</span></div>
       <p className="hint rotation-hint">Prikken på feriedager viser lagret grunnplan: grønn for Pappa/byttedag, gul for Mamma. Turkis prikk viser aktivitet. Rød kant viser helligdag.</p>
@@ -491,7 +493,7 @@ export default function App() {
     <DayCard key={`${selectedDate}-${admin}-${dayCardVersion}`} date={selectedDate} day={days[selectedDate]} holiday={holidays.get(selectedDate)} vacation={vacationForDate(vacations, selectedDate)} activities={activitiesForDate(activities, selectedDate)} admin={admin} onSave={saveDay} staySummary={staySummary} />
     <div className="accordions"><details><summary><span><strong>Kommende byttedager, ferier &amp; notater</strong><small>Det som skjer fremover</small></span><ChevronDown size={20} /></summary><div className="details-content">{upcoming.length ? upcoming.map(item => <div className="upcoming" key={item.key}>
       <strong>{item.vacation ? <>{shortDateFormat.format(parseDate(item.vacation.start_date))}{item.vacation.start_date !== item.vacation.end_date && <> – {shortDateFormat.format(parseDate(item.vacation.end_date))}</>}</> : dateFormat.format(parseDate(item.date))}</strong>
-      <span className="upcoming-badge">{item.badge}</span>
+      <span className={`upcoming-badge ${item.type === 'birthday' ? 'birthday-badge' : ''}`}>{item.type === 'birthday' && <Cake size={14} aria-hidden="true" />}{item.badge}</span>
       {item.vacation && <p>Ferie hos {item.vacation.parent === 'pappa' ? 'Pappa' : 'Mamma'}{item.vacation.title ? ` · ${item.vacation.title}` : ''}</p>}
       {item.activity && <p>{item.activity.title}{item.activity.time_label || item.activity.location ? ` · ${[item.activity.time_label, item.activity.location].filter(Boolean).join(' · ')}` : ''}</p>}
       {item.title && <p>{item.title}</p>}{item.note && <p>{item.note}</p>}

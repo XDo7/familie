@@ -14,7 +14,7 @@ test('excludes routine generated days but keeps special swaps and required dates
   assert.ok(dates.includes('2027-04-01'))
   assert.ok(dates.includes('2027-12-24'))
   assert.ok(upcomingItems(byDate(rows), [], [], '2027-12-25').some(item => item.date === '2027-12-31'))
-  assert.ok(!dates.includes('2027-01-22'))
+  assert.equal(items.find(item => item.date === '2027-01-22').badge, 'Bursdag')
   assert.ok(!dates.includes('2027-03-06'))
   assert.ok(!dates.includes('2027-03-07'))
   assert.ok(!dates.includes('2027-07-10'))
@@ -54,9 +54,23 @@ test('keeps custom weekend notes, special swaps and special dates without stored
   const items = upcomingItems(days, [], [], '2027-01-01')
   assert.deepEqual(items.map(item => [item.date, item.badge]), [
     ['2027-01-02', 'Notat'], ['2027-01-04', 'Byttedag P → M'], ['2027-01-05', 'Byttedag M → P'],
+    ['2027-01-22', 'Bursdag'],
     ['2027-04-01', 'Høytid'], ['2027-12-24', 'Høytid'], ['2027-12-31', 'Høytid'],
+    ['2028-01-22', 'Bursdag'],
     ['2028-04-01', 'Høytid'], ['2028-12-24', 'Høytid'], ['2028-12-31', 'Høytid'],
   ])
+})
+
+test('lists each birthday in range once without replacing notes or swaps', () => {
+  const days = { '2027-01-22': { status: 'mamma_pappa', note: 'Hentes tidligere' } }
+  const birthdays = today => upcomingItems(days, [], [], today).filter(item => item.type === 'birthday')
+  assert.deepEqual(birthdays('2027-01-22').map(item => item.date), ['2027-01-22', '2028-01-22'])
+  assert.deepEqual(birthdays('2027-01-23').map(item => item.date), ['2028-01-22'])
+  assert.deepEqual(birthdays('2027-12-31').map(item => item.date), ['2028-01-22'])
+  const items = upcomingItems(days, [], [], '2027-01-22').filter(item => item.date === '2027-01-22')
+  assert.equal(items.length, 2)
+  assert.equal(items.find(item => item.type === 'birthday').badge, 'Bursdag')
+  assert.equal(items.find(item => item.note).badge, 'Byttedag M → P')
 })
 
 test('lists each ongoing or upcoming vacation once and only single activities through next year', () => {
