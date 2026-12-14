@@ -396,9 +396,14 @@ export default function App() {
   }
   if (!unlocked) return <PinScreen onUnlock={() => setUnlocked(true)} />
   return <main className="app-shell">
-    <header className="header"><div className="header-brand"><AppLogo size={96} /><h1>VISITATION</h1></div>
-      <div className="header-actions"><button className="icon-button settings-button" aria-label={admin ? 'Innstillinger' : 'Admin innlogging'} onClick={() => setModal(admin ? 'settings' : 'login')}>{admin ? <Settings size={20} /> : <Lock size={20} />}</button></div></header>
-    <div className="intro"><p className="eyebrow">SAMMEN OM EN GOD LØSNING</p><h2>Vår kalender<span>.</span></h2><p>En oversikt over tiden vi deler.</p></div>
+    <header className="header">
+      <div className="header-main">
+        <div className="header-brand"><AppLogo size={32} /><h1>VISITATION</h1></div>
+        <span className="header-divider" aria-hidden="true" />
+        <h2 className="header-title">Vår kalender<span>.</span></h2>
+      </div>
+      <div className="header-actions"><button className="icon-button settings-button" aria-label={admin ? 'Innstillinger' : 'Admin innlogging'} onClick={() => setModal(admin ? 'settings' : 'login')}>{admin ? <Settings size={20} /> : <Lock size={20} />}</button></div>
+    </header>
     {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
     {error && <div className="notice" role="alert">{error}</div>}
     <section className="calendar-card" aria-label="Kalender">
