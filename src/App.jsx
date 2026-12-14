@@ -3,6 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Lock, Mail, Settings, X } from 
 import AppLogo from './components/AppLogo.jsx'
 import BackupSettings from './components/BackupSettings.jsx'
 import Mailbox, { useParentMessages } from './components/Mailbox.jsx'
+import PushToggle, { usePushNotifications } from './components/PushToggle.jsx'
 import { ActivitySettings, VacationSettings } from './components/OverlaySettings.jsx'
 import SettingsSection from './components/SettingsSection.jsx'
 import { supabase } from './lib/supabase.js'
@@ -293,16 +294,28 @@ export default function App() {
   const [activities, setActivities] = useState([])
   const [modal, setModal] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [messagesOpen, setMessagesOpen] = useState(false)
+  const [messagesOpen, setMessagesOpen] = useState(() => new URLSearchParams(window.location.search).get('messages') === '1')
   const [deleteMode, setDeleteMode] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(Boolean(supabase))
   const refreshVersion = useRef(0)
+  const pendingMessages = useRef(new URLSearchParams(window.location.search).get('messages') === '1')
   const user = session?.user
   const role = parentRole(user, adminEmail, mammaEmail)
   const admin = role === 'pappa'
   const mailbox = useParentMessages(user, role, messagesOpen && Boolean(role))
+  const push = usePushNotifications(user, role)
   useEffect(() => { setDeleteMode(false) }, [user?.id, role, messagesOpen])
+  useEffect(() => {
+    if (role && pendingMessages.current) {
+      pendingMessages.current = false
+      setSettingsOpen(false)
+      setMessagesOpen(true)
+      const url = new URL(window.location.href)
+      url.searchParams.delete('messages')
+      window.history.replaceState(window.history.state, '', url)
+    }
+  }, [role])
   const refresh = useCallback(async () => {
     if (!supabase) return
     const version = ++refreshVersion.current
@@ -377,8 +390,17 @@ export default function App() {
     return null
   }
   async function logout() {
+    try {
+      await push.cleanup()
+    } catch (cleanupError) {
+      setError(`Kunne ikke slå av varsler før utlogging: ${cleanupError.message}`)
+      return
+    }
     const { error: logoutError } = await supabase.auth.signOut()
-    if (logoutError) setError(`Kunne ikke logge ut: ${logoutError.message}`)
+    if (logoutError) {
+      push.release()
+      setError(`Kunne ikke logge ut: ${logoutError.message}`)
+    }
     else setSettingsOpen(false)
   }
   function changeMonth(offset) {
@@ -395,6 +417,7 @@ export default function App() {
         <h2 className="header-title">{messagesOpen && role ? 'Meldinger' : settingsOpen ? 'Settings' : 'Vår kalender'}<span>.</span></h2>
       </div>
       <div className="header-actions">
+        {messagesOpen && role && <PushToggle push={push} />}
         {messagesOpen && role && (admin
           ? <button type="button" className={`secondary chat-action${deleteMode ? ' active' : ''}`} aria-pressed={deleteMode} onClick={() => setDeleteMode(mode => !mode)}>{deleteMode ? 'Ferdig' : 'Rediger'}</button>
           : <button className="secondary chat-action" onClick={logout}>Logg ut</button>)}
@@ -404,6 +427,7 @@ export default function App() {
     </header>
     {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
     {error && <div className="notice" role="alert">{error}</div>}
+    {messagesOpen && role && push.error && <div className="notice" role="alert">{push.error}</div>}
     {messagesOpen && role ? <Mailbox key={`${user.id}-${role}`} role={role} mailbox={mailbox} deleteMode={admin && deleteMode} /> : settingsOpen && admin ? <SettingsPage admin={admin} email={session.user.email} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} /> : <>
     <section className="calendar-card" aria-label="Kalender">
       <div className="month-nav"><button className="icon-button" aria-label="Forrige måned" onClick={() => changeMonth(-1)}><ChevronLeft size={20} /></button><h2>{monthFormat.format(month)}</h2><button className="icon-button" aria-label="Neste måned" onClick={() => changeMonth(1)}><ChevronRight size={20} /></button></div>
