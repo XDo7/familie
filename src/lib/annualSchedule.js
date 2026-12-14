@@ -82,9 +82,10 @@ function weekendNote(time, key) {
 }
 
 export function generateAnnualSchedule(year) {
-  if (!Number.isInteger(year) || year < 2026 || year > 2031) throw new RangeError('Ugyldig år')
-  const start = year === 2026 ? Date.UTC(2026, 11, 18) : Date.UTC(year, 0, 1)
+  if (!Number.isInteger(year) || year > 2031) throw new RangeError('Ugyldig år')
+  const start = Math.max(Date.UTC(year, 0, 1), Date.parse(`${SCHEDULE_START_DATE}T00:00:00Z`))
   const end = Date.UTC(year + 1, 0, 1)
+  if (start >= end) return []
   const updatedAt = new Date().toISOString()
   const rows = []
   for (let time = start; time < end; time += DAY) {

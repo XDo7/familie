@@ -40,6 +40,11 @@ test('annual schedules contain only the selected calendar year, including leap d
     assert.equal(rows.at(-1).date, `${year}-12-31`)
     assert.equal(new Set(rows.map(row => row.date)).size, length)
   }
+  const schedule2026 = generateAnnualSchedule(2026).map(row => row.date)
+  assert.deepEqual(schedule2026, Array.from({ length: 14 }, (_, index) => `2026-12-${String(index + 18).padStart(2, '0')}`))
+  assert.deepEqual(generateAnnualSchedule(2027).map(row => row.date).slice(0, 1), ['2027-01-01'])
+  assert.deepEqual(generateAnnualSchedule(2027).map(row => row.date).slice(-1), ['2027-12-31'])
+  assert.deepEqual(generateAnnualSchedule(2025), [])
   assert.ok(byDate(generateAnnualSchedule(2028))['2028-02-29'])
   assert.throws(() => generateAnnualSchedule(2032), RangeError)
 })

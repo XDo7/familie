@@ -11,7 +11,7 @@ import SettingsSection from './components/SettingsSection.jsx'
 import { supabase } from './lib/supabase.js'
 import { parentRole } from './lib/parentMessages.js'
 import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/calendar.js'
-import { baseRotationStatus, generateAnnualSchedule, isWithinScheduleWindow } from './lib/annualSchedule.js'
+import { baseRotationStatus, generateAnnualSchedule, isWithinScheduleWindow, SCHEDULE_START_DATE } from './lib/annualSchedule.js'
 import { vacationStatuses } from './lib/vacation.js'
 import { activitiesForDate, vacationForDate } from './lib/overlays.js'
 import { upcomingItems } from './lib/upcoming.js'
@@ -158,7 +158,7 @@ const annualYears = [2026, 2027, 2028, 2029, 2030, 2031]
 
 async function countYear(year) {
   const { count, error } = await supabase.from('visitation_days').select('*', { count: 'exact', head: true })
-    .gte('date', `${year}-01-01`).lte('date', `${year}-12-31`)
+    .gte('date', year === 2026 ? SCHEDULE_START_DATE : `${year}-01-01`).lte('date', `${year}-12-31`)
   if (error) throw error
   return count
 }
@@ -195,7 +195,12 @@ function AnnualGenerator({ report }) {
     try {
       const count = await countYear(year)
       if (count > 0 && !window.confirm(`${year} har ${count} dager. Generering overskriver dagvalg og notater i perioden. Fortsette?`)) return
-      const { error: saveError } = await supabase.from('visitation_days').upsert(generateAnnualSchedule(year), { onConflict: 'date' })
+      const rows = generateAnnualSchedule(year)
+      if (rows.length === 0) {
+        setMessage('Automatisk årsplan starter 18. desember 2026. Tidligere datoer kan legges inn manuelt.')
+        return
+      }
+      const { error: saveError } = await supabase.from('visitation_days').upsert(rows, { onConflict: 'date' })
       if (saveError) throw saveError
       setMessage(`Årsplanen for ${year} er generert.`)
       await Promise.all([loadCounts(), report()])
@@ -207,7 +212,7 @@ function AnnualGenerator({ report }) {
     if (!window.confirm(`Fjerne alle dager og notater for ${year}?`)) return
     setBusy(true); setError(''); setMessage('')
     try {
-      const { error: deleteError } = await supabase.from('visitation_days').delete().gte('date', `${year}-01-01`).lte('date', `${year}-12-31`)
+      const { error: deleteError } = await supabase.from('visitation_days').delete().gte('date', year === 2026 ? SCHEDULE_START_DATE : `${year}-01-01`).lte('date', `${year}-12-31`)
       if (deleteError) throw deleteError
       setMessage(`Årsplanen for ${year} er fjernet.`)
       await Promise.all([loadCounts(), report()])
@@ -216,7 +221,8 @@ function AnnualGenerator({ report }) {
   }
 
   return <SettingsSection title="Årsplan etter turnus (1 år av gangen)">
-    <p className="muted">Genererer fast 6-ukers turnus fra 18. desember 2026. Generering erstatter dagvalg og notater i perioden.</p>
+    <p className="muted">Automatisk utfylling gjelder fra 18. desember 2026. Enkeltdager før dette legges inn manuelt i kalenderen.</p>
+    <p className="muted">Generering erstatter dagvalg og notater i perioden.</p>
     <div className="year-list">{annualYears.map(year => <div className="year-row" key={year}>
       <div><strong>{year}</strong><span>{counts ? `${counts[year]} dager${counts[year] ? ' utfylt' : ''}` : 'Henter status …'}</span></div>
       <div className="year-actions"><button type="button" className="primary" disabled={busy || !counts} onClick={() => generateYear(year)}>Generer {year}</button>
