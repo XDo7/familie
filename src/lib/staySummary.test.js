@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { baseRotationStatus } from './annualSchedule.js'
 import { getTodayStaySummary } from './staySummary.js'
 
 const dadRotation = () => 'pappa'
 const summary = (overrides = {}) => getTodayStaySummary({
-  today: '2026-12-17',
+  today: '2026-12-18',
   visitationDays: {},
   vacations: [],
   rotationFallback: dadRotation,
@@ -17,11 +18,11 @@ const vacation = (start_date, end_date, parent = 'mamma') => ({
 test('regular day counts down to the next swap with or without a time', () => {
   for (const [note, expected] of [['Henting KL 9:05', ' kl. 09.05'], ['Henting kl. 16.00', ' kl. 16.00'], [null, '']]) {
     const result = summary({ visitationDays: {
-      '2026-12-17': { status: 'pappa' },
-      '2026-12-21': { status: 'pappa_mamma', note },
+      '2026-12-18': { status: 'pappa' },
+      '2026-12-22': { status: 'pappa_mamma', note },
     } })
     assert.equal(result.text, 'I dag er du hos Pappa')
-    assert.equal(result.next, `Neste bytte: mandag${expected} (om 4 dager)`)
+    assert.equal(result.next, `Neste bytte: tirsdag${expected} (om 4 dager)`)
   }
 })
 
@@ -35,18 +36,18 @@ test('tomorrow is formatted without a day count and excludes today', () => {
 
 test('vacations take precedence over base days and their start can precede a swap', () => {
   const days = {
-    '2026-12-17': { status: 'pappa' },
+    '2026-12-18': { status: 'pappa' },
     '2026-12-19': { status: 'mamma_pappa' },
     '2026-12-21': { status: 'pappa_mamma' },
   }
   const before = structuredClone(days)
   const vacations = [vacation('2026-12-19', '2026-12-20')]
-  assert.equal(summary({ visitationDays: days, vacations }).next, 'Neste ferie: lørdag (om 2 dager)')
+  assert.equal(summary({ visitationDays: days, vacations }).next, 'Neste ferie: i morgen')
   assert.deepEqual(days, before)
   assert.deepEqual(summary({ today: '2026-12-19', visitationDays: days, vacations }), {
     status: 'mamma_ferie', text: 'I dag er du hos Mamma (ferie)', next: 'Neste bytte: mandag (om 2 dager)',
   })
-  assert.equal(summary({ vacations: [vacation('2026-12-17', '2026-12-18', 'pappa')] }).text, 'I dag er du hos Pappa (ferie)')
+  assert.equal(summary({ vacations: [vacation('2026-12-18', '2026-12-19', 'pappa')] }).text, 'I dag er du hos Pappa (ferie)')
 })
 
 test('both swap directions and existing vacation statuses are displayed', () => {
@@ -56,7 +57,16 @@ test('both swap directions and existing vacation statuses are displayed', () => 
     ['mamma', 'I dag er du hos Mamma'],
     ['pappa_ferie', 'I dag er du hos Pappa (ferie)'],
     ['mamma_ferie', 'I dag er du hos Mamma (ferie)'],
-  ]) assert.equal(summary({ visitationDays: { '2026-12-17': { status } } }).text, text)
+  ]) assert.equal(summary({ visitationDays: { '2026-12-18': { status } } }).text, text)
+})
+
+test('before the active window the summary is unassigned and counts down to its first swap', () => {
+  const result = summary({ today: '2026-12-14', rotationFallback: baseRotationStatus })
+  assert.deepEqual(result, {
+    status: 'none',
+    text: 'Ingen aktiv turnus i dag',
+    next: 'Neste bytte: fredag (om 4 dager)',
+  })
 })
 
 test('rotation fallback uses the anchored six-week schedule including note-only days', () => {
@@ -78,13 +88,13 @@ test('a swap covered by an ongoing vacation is not presented as a handover', () 
     '2026-12-19': { status: 'mamma_pappa' },
     '2026-12-21': { status: 'pappa_mamma' },
   } })
-  assert.equal(result.next, 'Neste bytte: mandag (om 4 dager)')
+  assert.equal(result.next, 'Neste bytte: mandag (om 3 dager)')
 })
 
 test('day overrides change today and suppress underlying upcoming swaps', () => {
-  const visitationDays = { '2026-12-17': { status: 'pappa' }, '2026-12-19': { status: 'pappa_mamma' }, '2026-12-21': { status: 'mamma_pappa' } }
-  const dayOverrides = { '2026-12-17': { override_status: 'mamma' }, '2026-12-19': { override_status: 'pappa' } }
+  const visitationDays = { '2026-12-18': { status: 'pappa' }, '2026-12-19': { status: 'pappa_mamma' }, '2026-12-21': { status: 'mamma_pappa' } }
+  const dayOverrides = { '2026-12-18': { override_status: 'mamma' }, '2026-12-19': { override_status: 'pappa' } }
   const result = summary({ visitationDays, dayOverrides })
   assert.equal(result.text, 'I dag er du hos Mamma')
-  assert.equal(result.next, 'Neste bytte: mandag (om 4 dager)')
+  assert.equal(result.next, 'Neste bytte: mandag (om 3 dager)')
 })

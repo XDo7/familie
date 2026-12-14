@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { getChecklistTargetDate, getPackingProgress, getVisiblePackingItems } from './packing.js'
+import { getChecklistTargetDate, getPackingProgress, getVisiblePackingItems, isPackingSwapDate } from './packing.js'
 
 const rotationFallback = () => 'pappa'
 const days = {
@@ -22,17 +22,29 @@ test('other selected days target the next handover from today', () => {
 })
 
 test('fallback rotation respects explicit days and the 60-day boundary', () => {
-  const fallback = date => date === '2026-03-02' ? 'pappa_mamma' : 'mamma'
-  const args = { selectedDate: '2026-01-01', today: '2026-01-01', visitationDays: {}, rotationFallback: fallback }
-  assert.equal(getChecklistTargetDate(args), '2026-03-02')
-  assert.equal(getChecklistTargetDate({ ...args, visitationDays: { '2026-03-02': { status: 'pappa' } } }), null)
-  assert.equal(getChecklistTargetDate({ ...args, selectedDate: '2026-03-02', visitationDays: { '2026-03-02': { status: 'none' } } }), '2026-03-02')
+  const fallback = date => date === '2027-03-02' ? 'pappa_mamma' : 'mamma'
+  const args = { selectedDate: '2027-01-01', today: '2027-01-01', visitationDays: {}, rotationFallback: fallback }
+  assert.equal(getChecklistTargetDate(args), '2027-03-02')
+  assert.equal(getChecklistTargetDate({ ...args, visitationDays: { '2027-03-02': { status: 'pappa' } } }), null)
+  assert.equal(getChecklistTargetDate({ ...args, selectedDate: '2027-03-02', visitationDays: { '2027-03-02': { status: 'none' } } }), '2027-03-02')
 })
 
 test('a day override suppresses the underlying handover until removed', () => {
   const args = { selectedDate: '2026-12-21', today: '2026-12-20', visitationDays: days, rotationFallback, dayOverrides: { '2026-12-21': { override_status: 'mamma' } } }
   assert.equal(getChecklistTargetDate(args), '2027-01-01')
   assert.equal(getChecklistTargetDate({ ...args, dayOverrides: {} }), '2026-12-21')
+})
+
+test('out-of-window dates cannot resolve to a rotation swap or checklist target', () => {
+  const fallback = () => 'pappa_mamma'
+  assert.equal(isPackingSwapDate('2026-12-17', {}, fallback), false)
+  assert.equal(isPackingSwapDate('2028-01-01', {}, fallback), false)
+  assert.equal(getChecklistTargetDate({
+    selectedDate: '2028-01-01',
+    today: '2028-01-01',
+    visitationDays: {},
+    rotationFallback: fallback,
+  }), null)
 })
 
 test('checks are independent for each handover and old checks remain intact', () => {

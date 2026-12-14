@@ -44,6 +44,7 @@ test('keeps holiday handovers and custom notes without listing routine weekend c
 test('excludes conditional handover templates and generic summer notes on ordinary days', () => {
   const items = upcomingItems(byDate(generateAnnualSchedule(2028)), [], [], '2028-01-01')
   assert.ok(!items.some(item => item.note?.includes('ved ferie/planleggingsdag')))
+  assert.ok(!items.some(item => item.badge.startsWith('Byttedag')))
   assert.ok(!items.some(item => item.date === '2028-07-08' || item.date === '2028-07-09'))
   assert.ok(isGenericScheduleNote('  Helg 3: noe'))
   assert.ok(isGenericScheduleNote('Dette er en Vanlig skoleuke'))
@@ -97,7 +98,10 @@ test('lists each ongoing or upcoming vacation once and only single activities th
     { id: 'late', schedule_type: 'single', specific_date: '2029-01-01' },
   ]
   const items = upcomingItems({}, vacations, activities, '2027-01-10')
-  assert.deepEqual(items.filter(item => item.vacation).map(item => item.vacation.id), ['ongoing', 'future', 'next-year', 'boundary'])
+  assert.deepEqual(items.filter(item => item.vacation).map(item => item.vacation.id), ['ongoing', 'future'])
+  assert.deepEqual(items.find(item => item.vacation?.id === 'ongoing').vacation, {
+    ...vacations[0], start_date: '2027-01-10', end_date: '2027-01-12',
+  })
   assert.deepEqual(items.filter(item => item.activity).map(item => item.activity.id), ['single', 'next-year', 'boundary'])
 })
 

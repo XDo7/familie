@@ -1,4 +1,5 @@
 import { birthdaySuffix, getSpecialDay } from '../utils/specialDays.js'
+import { isWithinScheduleWindow, SCHEDULE_END_DATE, SCHEDULE_START_DATE } from './annualSchedule.js'
 
 const swapLabels = { mamma_pappa: 'Byttedag M → P', pappa_mamma: 'Byttedag P → M' }
 const specialSwap = /juleferie|vinterferie|påskeferie|sommerferie|høstferie|kristi himmelfartsdag|planleggingsdag|kl\.\s*(?:12|16)[.:]00|obs:/i
@@ -39,7 +40,7 @@ export function upcomingItems(days, vacations, activities, today, dayOverrides =
     const day = days[date]
     const note = day?.note?.trim() || ''
     const holiday = holidayName(date)
-    const swap = dayOverrides[date] ? null : swapLabels[day?.status]
+    const swap = isWithinScheduleWindow(date) && !dayOverrides[date] ? swapLabels[day?.status] : null
     const generic = isGenericScheduleNote(note)
     const special = swap && specialSwap.test(note) && !conditionalWeekend.test(note)
     if (!holiday && !special && (!note || generic)) return []
@@ -47,13 +48,17 @@ export function upcomingItems(days, vacations, activities, today, dayOverrides =
     return [{ date, key: `day-${date}`, badge, title: holiday, note: !generic || special || holiday ? note : '' }]
   })
 
-  const vacationItems = vacations.filter(vacation => vacation.end_date >= today && vacation.start_date <= limit)
-    .map(vacation => ({
-      date: vacation.start_date < today ? today : vacation.start_date,
+  const vacationItems = vacations.flatMap(vacation => {
+    const start = [vacation.start_date, today, SCHEDULE_START_DATE].sort().at(-1)
+    const end = [vacation.end_date, limit, SCHEDULE_END_DATE].sort()[0]
+    if (start > end) return []
+    return [{
+      date: start,
       key: `vacation-${vacation.id}`,
       badge: 'Ferie',
-      vacation,
-    }))
+      vacation: { ...vacation, start_date: start, end_date: end },
+    }]
+  })
   const activityItems = activities.filter(activity => activity.schedule_type === 'single' && inRange(activity.specific_date))
     .map(activity => ({ date: activity.specific_date, key: `activity-${activity.id}`, badge: 'Aktivitet', activity }))
 

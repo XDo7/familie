@@ -1,4 +1,6 @@
 const DAY = 86400000
+export const SCHEDULE_START_DATE = '2026-12-18'
+export const SCHEDULE_END_DATE = '2027-12-31'
 const anchor = Date.UTC(2026, 11, 21)
 const pattern = [
   'pappa_mamma', 'mamma', 'mamma', 'mamma', 'mamma', 'mamma', 'mamma',
@@ -48,12 +50,17 @@ for (const [start, note] of specialWeekends) {
   }
 }
 
+export function isWithinScheduleWindow(dateStr) {
+  return dateStr >= SCHEDULE_START_DATE && dateStr <= SCHEDULE_END_DATE
+}
+
 function cycleIndex(time) {
   const days = Math.floor((time - anchor) / DAY)
   return ((days % 42) + 42) % 42
 }
 
 export function baseRotationStatus(date) {
+  if (!isWithinScheduleWindow(date)) return 'none'
   return pattern[cycleIndex(Date.parse(`${date}T00:00:00Z`))]
 }
 
