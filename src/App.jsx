@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, House, LockKeyhole, LockKeyholeOpen, Settings, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, LockKeyhole, LockKeyholeOpen, Settings, X } from 'lucide-react'
+import AppLogo from './components/AppLogo.jsx'
 import { supabase } from './lib/supabase.js'
 import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/calendar.js'
 import { generateAnnualSchedule } from './lib/annualSchedule.js'
@@ -36,9 +37,9 @@ function PinScreen({ onUnlock }) {
     } else setError('Feil PIN-kode. Prøv igjen.')
   }
   return <main className="pin-screen"><div className="pin-card">
-    <div className="brand-icon"><House size={24} /></div><p className="eyebrow">VELKOMMEN TIL</p>
-    <h1>FAMILIE</h1><p className="muted">Et lite sted for familiens store og små planer.</p>
-    <form onSubmit={submit}><label htmlFor="pin">Familie-PIN</label>
+    <div className="brand-icon"><AppLogo size={54} /></div><p className="eyebrow">VELKOMMEN TIL</p>
+    <h1>VISITATION</h1><p className="muted">Et lite sted for familiens store og små planer.</p>
+    <form onSubmit={submit}><label htmlFor="pin">Visitation-PIN</label>
       <input id="pin" inputMode="numeric" autoComplete="off" type="password" maxLength={4} pattern="[0-9]{4}" value={pin} onChange={event => { setPin(event.target.value.replace(/\D/g, '')); setError('') }} placeholder="••••" required />
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary full" type="submit">Åpne kalenderen <ChevronRight size={18} /></button>
@@ -234,7 +235,7 @@ function SettingsModal({ admin, onClose, onLogin, onLogout, report }) {
     } catch (err) { setError(`Kunne ikke fylle ut kalenderen: ${err.message}`) }
     finally { setBusy(false) }
   }
-  return <Modal title="Innstillinger" onClose={onClose}>
+  return <Modal title="Innstillinger for Visitation" onClose={onClose}>
     <div className="settings-account"><div><strong>{admin ? 'Redigeringsmodus' : 'Visningsmodus'}</strong><p className="muted">{admin ? 'Du er logget inn som administrator.' : 'Logg inn for å gjøre endringer.'}</p></div>
       <button className="secondary" onClick={admin ? onLogout : onLogin}>{admin ? 'Logg ut' : 'Admin innlogging'}</button></div>
     {admin && <AnnualGenerator report={report} />}
@@ -343,7 +344,7 @@ export default function App() {
   }
   if (!unlocked) return <PinScreen onUnlock={() => setUnlocked(true)} />
   return <main className="app-shell">
-    <header className="header"><div><p className="eyebrow">FAMILIE</p><h1>KALENDER <House size={25} strokeWidth={1.7} /></h1></div>
+    <header className="header"><div className="header-brand"><AppLogo size={48} /><div><p className="eyebrow">VISITATION</p><h1>KALENDER</h1></div></div>
       <div className="header-actions"><button className={`mode-pill ${admin ? 'active' : ''}`} onClick={() => setModal(admin ? 'settings' : 'login')}>{admin ? <LockKeyholeOpen size={15} /> : <LockKeyhole size={15} />}<span>{admin ? 'Rediger' : 'Visning'}</span></button><button className="icon-button settings-button" aria-label="Innstillinger" onClick={() => setModal('settings')}><Settings size={19} /></button></div></header>
     <div className="intro"><p className="eyebrow">SAMMEN OM HVERDAGEN</p><h2>Vår kalender<span>.</span></h2><p>En oversikt over tiden vi deler.</p></div>
     {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
