@@ -22,6 +22,8 @@ For både nye og eksisterende prosjekter, kjør også `supabase/backup-migration
 
 Opprett foreldrekontoene i Supabase Auth med passord. Standardadressene er `pappa@visitation.local` og `mamma@visitation.local`; andre adresser konfigureres med henholdsvis `VITE_ADMIN_EMAIL` og `VITE_MAMMA_EMAIL`. Foreldrene velger rolle og skriver bare passord ved innlogging. Adressene må være ulike.
 
+Kjør `supabase/packing-migration.sql` for pakkeliste og Realtime. Migrasjonen tillater som standard at `xdoseven@gmail.com` og `mamma@visitation.local` endrer tingene; endre adressene i policyene til de samme som `VITE_ADMIN_EMAIL` og `VITE_MAMMA_EMAIL` før SQL-en kjøres. Kjør migrasjonen på nytt ved endring av adressene.
+
 Kjør deretter `supabase/messages-migration.sql` for meldinger, Realtime og administratorbegrensede skrive- og backup-policyer. Hvis Pappa bruker en annen adresse enn standardadressen, endre `admin_email` i migrasjonen til samme adresse som `VITE_ADMIN_EMAIL` før SQL-en kjøres. Kjør migrasjonen på nytt ved endring av administratoradresse. Variablene er offentlige og må ikke brukes som hemmeligheter.
 
 Kjør så `supabase/messages-reactions-migration.sql` for reaksjoner, sletting og automatisk opprydding. Migrasjonen sletter eldre meldinger hvis samtalen allerede har mer enn 100 meldinger.
@@ -55,6 +57,8 @@ Under Backup kan administrator laste ned eller importere en JSON-sikkerhetskopi,
 Reset Options kan slette alle lagrede dager og notater mens den lagrede 6-ukers turnusen beholdes, eller i tillegg slette alle ferier og aktiviteter. Turnusen og cloud backup beholdes ved begge nullstillingene.
 
 Trykk på en dato for å se status og notat i kortet under kalenderen. Administrator kan også redigere den valgte dagen direkte i kortet.
+
+Pakkelisten i dagskortet gjelder valgt byttedag, eller neste byttedag fra i dag når en annen dag er valgt. Hver byttedag har egne avkryssinger, som synkroniseres mellom enheter og bevares for tidligere datoer. Innlogget Pappa og Mamma kan legge til og slette ting; sletting fjerner også tingens tidligere avkryssinger. Alle med prosjektets offentlige Supabase-nøkkel kan lese og endre avkryssingene, også uten PIN; PIN beskytter ikke databasetilgang.
 
 Øverst i dagskortet viser «Hos hvem i dag?» alltid dagens lokale samvær og neste bytte eller feriestart innen 180 dager, uavhengig av valgt dato. Ferie overstyrer lagret dagvalg, og manglende dagvalg følger den faste seksukersturnusen. Byttedager som dekkes av ferie vises ikke som kommende bytter.
 

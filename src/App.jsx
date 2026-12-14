@@ -3,6 +3,7 @@ import { Cake, ChevronDown, ChevronLeft, ChevronRight, Lock, Mail, Settings, X }
 import AppLogo from './components/AppLogo.jsx'
 import BackupSettings from './components/BackupSettings.jsx'
 import Mailbox, { useParentMessages } from './components/Mailbox.jsx'
+import PackingChecklist from './components/PackingChecklist.jsx'
 import PushToggle, { usePushNotifications } from './components/PushToggle.jsx'
 import { ActivitySettings, VacationSettings } from './components/OverlaySettings.jsx'
 import SettingsSection from './components/SettingsSection.jsx'
@@ -16,6 +17,7 @@ import { upcomingItems } from './lib/upcoming.js'
 import { getTodayStaySummary } from './lib/staySummary.js'
 import { norwegianHolidays } from './utils/norwegianHolidays.js'
 import { getSpecialDay } from './utils/specialDays.js'
+import { getChecklistTargetDate, isPackingSwapDate } from './utils/packing.js'
 
 const labels = { none: 'Ingen', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'P → M', mamma_pappa: 'M → P', pappa_ferie: 'Pappa ferie', mamma_ferie: 'Mamma ferie' }
 const statusLabels = { none: 'Ingen registrering', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'Byttedag (Pappa → Mamma)', mamma_pappa: 'Byttedag (Mamma → Pappa)', pappa_ferie: 'Pappa ferie', mamma_ferie: 'Mamma ferie' }
@@ -91,7 +93,7 @@ function Login({ onClose }) {
   </Modal>
 }
 
-function DayCard({ date, day, holiday, vacation, activities, admin, onSave, staySummary }) {
+function DayCard({ date, day, holiday, vacation, activities, admin, onSave, staySummary, packingTarget, selectedIsSwap, canManagePacking }) {
   const [editing, setEditing] = useState(false)
   const [status, setStatus] = useState(day?.status || 'none')
   const [note, setNote] = useState(day?.note || '')
@@ -134,6 +136,7 @@ function DayCard({ date, day, holiday, vacation, activities, admin, onSave, stay
       {error && <p className="error" role="alert">{error}</p>}
       <div className="day-edit-actions"><button className="primary" disabled={busy}>{busy ? 'Lagrer …' : 'Lagre dag'}</button><button type="button" className="secondary" disabled={busy} onClick={() => setEditing(false)}>Avbryt</button></div>
     </form> : <button type="button" className="secondary day-edit-button" onClick={startEditing}>Rediger dag</button>)}
+    <PackingChecklist key={packingTarget} targetDate={packingTarget} selectedIsSwap={selectedIsSwap} canManage={canManagePacking} />
   </section>
 }
 
@@ -490,7 +493,7 @@ export default function App() {
       <p className="hint rotation-hint">Prikken på feriedager viser lagret grunnplan: grønn for Pappa/byttedag, gul for Mamma. Turkis prikk viser aktivitet. Rød kant viser helligdag.</p>
       {loading && <p className="hint">Henter kalender …</p>}
     </section>
-    <DayCard key={`${selectedDate}-${admin}-${dayCardVersion}`} date={selectedDate} day={days[selectedDate]} holiday={holidays.get(selectedDate)} vacation={vacationForDate(vacations, selectedDate)} activities={activitiesForDate(activities, selectedDate)} admin={admin} onSave={saveDay} staySummary={staySummary} />
+    <DayCard key={`${selectedDate}-${admin}-${dayCardVersion}`} date={selectedDate} day={days[selectedDate]} holiday={holidays.get(selectedDate)} vacation={vacationForDate(vacations, selectedDate)} activities={activitiesForDate(activities, selectedDate)} admin={admin} onSave={saveDay} staySummary={staySummary} packingTarget={getChecklistTargetDate({ selectedDate, today, visitationDays: days, vacations })} selectedIsSwap={isPackingSwapDate(selectedDate, days, undefined, vacations)} canManagePacking={Boolean(role)} />
     <div className="accordions"><details><summary><span><strong>Kommende byttedager, ferier &amp; notater</strong><small>Det som skjer fremover</small></span><ChevronDown size={20} /></summary><div className="details-content">{upcoming.length ? upcoming.map(item => <div className="upcoming" key={item.key}>
       <strong>{item.vacation ? <>{shortDateFormat.format(parseDate(item.vacation.start_date))}{item.vacation.start_date !== item.vacation.end_date && <> – {shortDateFormat.format(parseDate(item.vacation.end_date))}</>}</> : dateFormat.format(parseDate(item.date))}</strong>
       <span className={`upcoming-badge ${item.type === 'birthday' ? 'birthday-badge' : ''}`}>{item.type === 'birthday' && <Cake size={14} aria-hidden="true" />}{item.badge}</span>
