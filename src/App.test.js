@@ -68,7 +68,7 @@ test('birthday marker coexists with vacation, activity and note', async t => {
     await act(async () => { root.render(createElement(App)) })
     const tile = document.querySelector('.selected-day')
     assert.ok(tile.classList.contains('pappa_ferie'))
-    assert.ok(tile.querySelector('.birthday-icon svg'))
+    assert.ok(tile.querySelector(':scope > svg.birthday-icon'))
     assert.ok(tile.querySelector('.activity-dot'))
     assert.ok(tile.querySelector('.note-dot'))
     assert.match(tile.getAttribute('aria-label'), /Bursdag/)
