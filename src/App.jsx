@@ -5,6 +5,7 @@ import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/ca
 import { generateAnnualSchedule } from './lib/annualSchedule.js'
 
 const labels = { none: 'Ingen', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'P → M', mamma_pappa: 'M → P' }
+const statusLabels = { none: 'Ingen registrering', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'Byttedag (Pappa → Mamma)', mamma_pappa: 'Byttedag (Mamma → Pappa)' }
 const choices = ['pappa', 'mamma', 'pappa_mamma', 'mamma_pappa', 'none']
 const familyPin = import.meta.env.VITE_FAMILY_PIN || '1234'
 const monthFormat = new Intl.DateTimeFormat('nb-NO', { month: 'long', year: 'numeric' })
@@ -70,7 +71,8 @@ function Login({ onClose }) {
   </Modal>
 }
 
-function DayModal({ date, day, admin, onClose, onSave }) {
+function DayCard({ date, day, admin, onSave }) {
+  const [editing, setEditing] = useState(false)
   const [status, setStatus] = useState(day?.status || 'none')
   const [note, setNote] = useState(day?.note || '')
   const [error, setError] = useState('')
@@ -81,17 +83,29 @@ function DayModal({ date, day, admin, onClose, onSave }) {
     const message = await onSave(date, status, note)
     setBusy(false)
     if (message) setError(message)
-    else onClose()
+    else setEditing(false)
   }
-  return <Modal title={dateFormat.format(parseDate(date))} onClose={onClose}>
-    {admin ? <form onSubmit={save} className="form-stack">
+  function startEditing() {
+    setStatus(day?.status || 'none')
+    setNote(day?.note || '')
+    setError('')
+    setEditing(true)
+  }
+  const currentStatus = day?.status || 'none'
+  return <section className="day-card" aria-label="Valgt dag">
+    <div className="day-card-heading">
+      <h2>{dateFormat.format(parseDate(date))}</h2>
+      <span className={`status-badge ${currentStatus}`}>{statusLabels[currentStatus]}</span>
+    </div>
+    <div className="day-note"><p className="eyebrow">NOTAT</p><p className={day?.note ? '' : 'muted'}>{day?.note || 'Ingen notater for denne dagen'}</p></div>
+    {admin && (editing ? <form onSubmit={save} className="form-stack day-edit">
       <p className="muted">Hvem er barnet hos denne dagen?</p>
-      <div className="choice-grid">{choices.map(choice => <button type="button" key={choice} onClick={() => setStatus(choice)} className={`choice ${status === choice ? 'selected' : ''}`}><span className={`dot ${choice}`} />{choice === 'none' ? 'Fjern' : labels[choice]}</button>)}</div>
+      <div className="choice-grid">{choices.map(choice => <button type="button" key={choice} onClick={() => setStatus(choice)} aria-pressed={status === choice} className={`choice ${status === choice ? 'selected' : ''}`}><span className={`dot ${choice}`} />{choice === 'none' ? 'Fjern' : choice.includes('_') ? `Byttedag ${labels[choice]}` : labels[choice]}</button>)}</div>
       <label>Notat <span className="optional">valgfritt</span><textarea rows="3" value={note} onChange={event => setNote(event.target.value)} placeholder="For eksempel: Hentes på skolen 16:00" /></label>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="primary" disabled={busy}>{busy ? 'Lagrer …' : 'Lagre dag'}</button>
-    </form> : <div className="note-view"><p className="eyebrow">NOTAT</p><p>{day?.note}</p></div>}
-  </Modal>
+      <div className="day-edit-actions"><button className="primary" disabled={busy}>{busy ? 'Lagrer …' : 'Lagre dag'}</button><button type="button" className="secondary" disabled={busy} onClick={() => setEditing(false)}>Avbryt</button></div>
+    </form> : <button type="button" className="secondary day-edit-button" onClick={startEditing}>Rediger dag</button>)}
+  </section>
 }
 
 const annualYears = [2026, 2027, 2028, 2029, 2030, 2031]
@@ -248,6 +262,7 @@ export default function App() {
   const [unlocked, setUnlocked] = useState(() => localStorage.getItem('familie-pin') === familyPin && /^\d{4}$/.test(familyPin))
   const [session, setSession] = useState(null)
   const [month, setMonth] = useState(() => { const today = new Date(); return new Date(today.getFullYear(), today.getMonth(), 1) })
+  const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()))
   const [days, setDays] = useState({})
   const [modal, setModal] = useState(null)
   const [error, setError] = useState('')
@@ -321,6 +336,11 @@ export default function App() {
     if (logoutError) setError(`Kunne ikke logge ut: ${logoutError.message}`)
     else setModal(null)
   }
+  function changeMonth(offset) {
+    const nextMonth = new Date(month.getFullYear(), month.getMonth() + offset, 1)
+    setMonth(nextMonth)
+    setSelectedDate(dateKey(nextMonth))
+  }
   if (!unlocked) return <PinScreen onUnlock={() => setUnlocked(true)} />
   return <main className="app-shell">
     <header className="header"><div><p className="eyebrow">FAMILIE</p><h1>KALENDER <House size={25} strokeWidth={1.7} /></h1></div>
@@ -329,21 +349,21 @@ export default function App() {
     {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
     {error && <div className="notice" role="alert">{error}</div>}
     <section className="calendar-card" aria-label="Kalender">
-      <div className="month-nav"><button className="icon-button" aria-label="Forrige måned" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={20} /></button><h2>{monthFormat.format(month)}</h2><button className="icon-button" aria-label="Neste måned" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={20} /></button></div>
+      <div className="month-nav"><button className="icon-button" aria-label="Forrige måned" onClick={() => changeMonth(-1)}><ChevronLeft size={20} /></button><h2>{monthFormat.format(month)}</h2><button className="icon-button" aria-label="Neste måned" onClick={() => changeMonth(1)}><ChevronRight size={20} /></button></div>
       <div className="calendar-grid weekday-row">{weekdays.map(day => <span key={day}>{day}</span>)}</div>
       <div className="calendar-grid">{tiles.map((date, index) => {
         if (!date) return <div key={`empty-${index}`} />
         const key = dateKey(date); const day = days[key]; const status = day?.status || 'none'; const isSwap = status === 'pappa_mamma' || status === 'mamma_pappa'
-        return <button key={key} className={`day-tile ${status} ${key === today ? 'today' : ''}`} onClick={() => { if (admin || day?.note) setModal(key) }} aria-label={`${dateFormat.format(date)}, ${isSwap ? `byttedag ${labels[status]}` : labels[status]}${day?.note ? ', har notat' : ''}`}><span className="day-number">{date.getDate()}</span>{status !== 'none' && <span className="day-label">{isSwap ? <>Byttedag <small>{labels[status]}</small></> : labels[status]}</span>}{day?.note && <span className="note-dot" />}</button>
+        return <button key={key} className={`day-tile ${status} ${key === today ? 'today' : ''} ${key === selectedDate ? 'selected-day' : ''}`} onClick={() => setSelectedDate(key)} aria-pressed={key === selectedDate} aria-label={`${dateFormat.format(date)}, ${isSwap ? `byttedag ${labels[status]}` : labels[status]}${day?.note ? ', har notat' : ''}`}><span className="day-number">{date.getDate()}</span>{status !== 'none' && <span className="day-label">{isSwap ? <>Byttedag <small>{labels[status]}</small></> : labels[status]}</span>}{day?.note && <span className="note-dot" />}</button>
       })}</div>
       <div className="legend"><span><i className="dot pappa" />Pappa</span><span><i className="dot mamma" />Mamma</span><span><i className="dot pappa_mamma" />Byttedag</span></div>
       {loading && <p className="hint">Henter kalender …</p>}
     </section>
+    <DayCard key={`${selectedDate}-${admin}`} date={selectedDate} day={days[selectedDate]} admin={admin} onSave={saveDay} />
     <div className="accordions"><details><summary><span><strong>Månedsoversikt</strong><small>Dager hos Pappa &amp; Mamma</small></span><ChevronDown size={20} /></summary><div className="details-content summary-counts"><div><i className="dot pappa" /> Pappa <strong>{counts.pappa} dager</strong></div><div><i className="dot mamma" /> Mamma <strong>{counts.mamma} dager</strong></div><p>Byttedager: {counts.swap} (vises separat)</p></div></details>
       <details><summary><span><strong>Kommende byttedager &amp; notater</strong><small>Det som skjer fremover</small></span><ChevronDown size={20} /></summary><div className="details-content">{upcoming.length ? upcoming.map(day => <div className="upcoming" key={day.date}><div><strong>{dateFormat.format(parseDate(day.date))}</strong>{day.status.includes('_') && <span>Byttedag · {labels[day.status]}</span>}{day.note && <p>{day.note}</p>}</div></div>) : <p className="muted">Ingen kommende byttedager eller notater.</p>}</div></details></div>
     <footer>LAGET FOR FAMILIEN <span>♥</span></footer>
     {modal === 'login' && <Login onClose={() => setModal(null)} />}
     {modal === 'settings' && <SettingsModal admin={admin} onClose={() => setModal(null)} onLogin={() => setModal('login')} onLogout={logout} report={refresh} />}
-    {modal && /^\d{4}-\d{2}-\d{2}$/.test(modal) && <DayModal key={modal} date={modal} day={days[modal]} admin={admin} onClose={() => setModal(null)} onSave={saveDay} />}
   </main>
 }
