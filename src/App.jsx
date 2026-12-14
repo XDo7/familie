@@ -5,8 +5,9 @@ import { ActivitySettings, VacationSettings } from './components/OverlaySettings
 import { supabase } from './lib/supabase.js'
 import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/calendar.js'
 import { baseRotationStatus, generateAnnualSchedule } from './lib/annualSchedule.js'
-import { vacationBoundary, vacationStatuses } from './lib/vacation.js'
+import { vacationStatuses } from './lib/vacation.js'
 import { activitiesForDate, vacationForDate } from './lib/overlays.js'
+import { upcomingItems } from './lib/upcoming.js'
 import { norwegianHolidays } from './utils/norwegianHolidays.js'
 
 const labels = { none: 'Ingen', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'P → M', mamma_pappa: 'M → P', pappa_ferie: 'Pappa ferie', mamma_ferie: 'Mamma ferie' }
@@ -17,6 +18,7 @@ const isSwapStatus = status => status === 'pappa_mamma' || status === 'mamma_pap
 const familyPin = import.meta.env.VITE_FAMILY_PIN || '1234'
 const monthFormat = new Intl.DateTimeFormat('nb-NO', { month: 'long', year: 'numeric' })
 const dateFormat = new Intl.DateTimeFormat('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+const shortDateFormat = new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' })
 
 function Modal({ title, onClose, children }) {
   useEffect(() => {
@@ -342,24 +344,7 @@ export default function App() {
   const tiles = useMemo(() => monthDays(month), [month])
   const holidays = useMemo(() => norwegianHolidays(month.getFullYear()), [month])
   const today = dateKey(new Date())
-  const counts = tiles.filter(Boolean).reduce((acc, date) => {
-    const key = dateKey(date)
-    const vacation = vacationForDate(vacations, key)
-    const status = vacation ? `${vacation.parent}_ferie` : days[key]?.status
-    if (status === 'pappa' || status === 'pappa_ferie') acc.pappa += 1
-    if (status === 'mamma' || status === 'mamma_ferie') acc.mamma += 1
-    if (isSwapStatus(status)) acc.swap += 1
-    return acc
-  }, { pappa: 0, mamma: 0, swap: 0 })
-  const upcoming = [
-    ...Object.values(days).filter(day => day.date >= today && (vacationStatuses.includes(day.status) ? vacationBoundary(day, days) : day.note || isSwapStatus(day.status))).map(day => ({ date: day.date, key: `day-${day.date}`, day })),
-    ...vacations.flatMap(vacation => {
-      const boundaries = vacation.start_date === vacation.end_date
-        ? [{ date: vacation.start_date, boundary: 'start og slutt' }]
-        : [{ date: vacation.start_date, boundary: 'start' }, { date: vacation.end_date, boundary: 'slutt' }]
-      return boundaries.filter(item => item.date >= today).map(item => ({ ...item, key: `vacation-${vacation.id}-${item.boundary}`, vacation }))
-    }),
-  ].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key))
+  const upcoming = upcomingItems(days, vacations, activities, today)
   async function saveDay(date, status, note) {
     if (!supabase || !admin) return 'Du må være logget inn for å redigere.'
     const trimmed = note.trim()
@@ -407,8 +392,13 @@ export default function App() {
       {loading && <p className="hint">Henter kalender …</p>}
     </section>
     <DayCard key={`${selectedDate}-${admin}`} date={selectedDate} day={days[selectedDate]} holiday={holidays.get(selectedDate)} vacation={vacationForDate(vacations, selectedDate)} activities={activitiesForDate(activities, selectedDate)} admin={admin} onSave={saveDay} />
-    <div className="accordions"><details><summary><span><strong>Månedsoversikt</strong><small>Dager hos Pappa &amp; Mamma</small></span><ChevronDown size={20} /></summary><div className="details-content summary-counts"><div><i className="dot pappa" /> Pappa <strong>{counts.pappa} dager</strong></div><div><i className="dot mamma" /> Mamma <strong>{counts.mamma} dager</strong></div><p>Byttedager: {counts.swap} (vises separat)</p></div></details>
-      <details><summary><span><strong>Kommende byttedager, ferier &amp; notater</strong><small>Det som skjer fremover</small></span><ChevronDown size={20} /></summary><div className="details-content">{upcoming.length ? upcoming.map(item => <div className="upcoming" key={item.key}><div><strong>{dateFormat.format(parseDate(item.date))}</strong>{item.vacation ? <><span>{labels[`${item.vacation.parent}_ferie`]} · {item.boundary}</span>{item.vacation.title && <p>{item.vacation.title}</p>}</> : <>{isSwapStatus(item.day.status) && <span>Byttedag · {labels[item.day.status]}</span>}{vacationStatuses.includes(item.day.status) && <span>{labels[item.day.status]} · {vacationBoundary(item.day, days)}</span>}{item.day.note && <p>{item.day.note}</p>}</>}</div></div>) : <p className="muted">Ingen kommende byttedager, ferier eller notater.</p>}</div></details></div>
+    <div className="accordions"><details><summary><span><strong>Kommende byttedager, ferier &amp; notater</strong><small>Det som skjer fremover</small></span><ChevronDown size={20} /></summary><div className="details-content">{upcoming.length ? upcoming.map(item => <div className="upcoming" key={item.key}>
+      <strong>{item.vacation ? <>{shortDateFormat.format(parseDate(item.vacation.start_date))}{item.vacation.start_date !== item.vacation.end_date && <> – {shortDateFormat.format(parseDate(item.vacation.end_date))}</>}</> : dateFormat.format(parseDate(item.date))}</strong>
+      <span className="upcoming-badge">{item.badge}</span>
+      {item.vacation && <p>Ferie hos {item.vacation.parent === 'pappa' ? 'Pappa' : 'Mamma'}{item.vacation.title ? ` · ${item.vacation.title}` : ''}</p>}
+      {item.activity && <p>{item.activity.title}{item.activity.time_label || item.activity.location ? ` · ${[item.activity.time_label, item.activity.location].filter(Boolean).join(' · ')}` : ''}</p>}
+      {item.title && <p>{item.title}</p>}{item.note && <p>{item.note}</p>}
+    </div>) : <p className="muted">Ingen kommende byttedager, ferier eller notater.</p>}</div></details></div>
     <footer>LAGET FOR FAMILIEN <span>♥</span></footer>
     {modal === 'login' && <Login onClose={() => setModal(null)} />}
     {modal === 'settings' && <SettingsModal admin={admin} onClose={() => setModal(null)} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} />}
