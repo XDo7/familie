@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Cake, ChevronDown, ChevronLeft, ChevronRight, Lock, Mail, Settings, X } from 'lucide-react'
+import { Cake, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Lock, Mail, Settings, X } from 'lucide-react'
 import AppLogo from './components/AppLogo.jsx'
 import BackupSettings from './components/BackupSettings.jsx'
 import Mailbox, { useParentMessages } from './components/Mailbox.jsx'
@@ -97,6 +97,7 @@ function Login({ onClose }) {
 
 function DayCard({ date, day, holiday, vacation, override, effectiveStatus, activities, admin, role, onSave, onRemoveOverride, logistics, onLogisticsSaved, staySummary, packingTarget, selectedIsSwap, isPackingAdmin }) {
   const scheduleActive = isWithinScheduleWindow(date)
+  const [open, setOpen] = useState(true)
   const [editing, setEditing] = useState(false)
   const [status, setStatus] = useState(scheduleActive ? day?.status || 'none' : 'none')
   const [note, setNote] = useState(day?.note || '')
@@ -127,17 +128,20 @@ function DayCard({ date, day, holiday, vacation, override, effectiveStatus, acti
   const currentStatus = effectiveStatus
   return <section className="day-card" aria-label="Valgt dag">
     <div className="stay-summary border-b border-[#262626] pb-3 mb-3" data-status={staySummary.status}>
-      <p className="eyebrow">HOS HVEM I DAG?</p>
       <div className="stay-summary-current"><i className={`dot ${staySummary.status}`} /><strong>{staySummary.text}</strong></div>
       {staySummary.next && <p className="stay-summary-next">{staySummary.next}</p>}
     </div>
-    <div className="day-card-heading">
-      <h2>{dateFormat.format(parseDate(date))}</h2>
+    <h2 className="day-card-heading"><button type="button" aria-expanded={open} aria-controls="day-card-content" onClick={() => setOpen(value => !value)}>
+      <span>{dateFormat.format(parseDate(date))}</span>
+      {open ? <ChevronUp size={20} aria-hidden="true" /> : <ChevronDown size={20} aria-hidden="true" />}
+    </button></h2>
+    <div id="day-card-content" hidden={!open}>
+    <div className="day-badges">
       <span className={`status-badge ${currentStatus}`}>{statusLabels[currentStatus]}</span>
-    </div>
     {holiday && <p className="holiday-badge">Helligdag: {holiday}</p>}
     {getSpecialDay(date) && <p className="birthday-badge"><Cake size={14} aria-hidden="true" /> Bursdag</p>}
     {scheduleActive && vacation && <p className={`vacation-badge ${vacation.parent}_ferie`}>Ferie hos {vacation.parent === 'pappa' ? 'Pappa' : 'Mamma'}{vacation.title ? ` · ${vacation.title}` : ''}</p>}
+    </div>
     {scheduleActive && override && <div className="day-override"><p>Dagsbytte: {statusLabels[override.override_status]}{vacation ? ' (overstyres av ferie)' : ''}</p>{isPackingAdmin && <button type="button" className="secondary" disabled={busy} onClick={remove}>Fjern dagsbytte</button>}</div>}
     {error && !editing && <p className="error" role="alert">{error}</p>}
     {activities.length > 0 && <div className="day-activities"><p className="eyebrow">FRITIDSAKTIVITETER</p>{activities.map(activity => <div className="activity-row" key={activity.id}><strong>{activity.title}</strong>{(activity.time_label || activity.location) && <span>{[activity.time_label, activity.location].filter(Boolean).join(' · ')}</span>}</div>)}</div>}
@@ -151,6 +155,7 @@ function DayCard({ date, day, holiday, vacation, override, effectiveStatus, acti
     </form> : <button type="button" className="secondary day-edit-button" onClick={startEditing}>Rediger dag</button>)}
     {scheduleActive && (selectedIsSwap || logistics) && <HandoverLogistics date={date} logistics={logistics} canEdit={Boolean(role)} onSaved={onLogisticsSaved} />}
     <PackingChecklist key={packingTarget} targetDate={packingTarget} selectedIsSwap={selectedIsSwap} isAdmin={isPackingAdmin} />
+    </div>
   </section>
 }
 
