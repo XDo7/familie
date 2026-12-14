@@ -89,6 +89,34 @@ test('birthday marker coexists with vacation, activity and note', async t => {
   }
 })
 
+test('swap labels and directions remain separate with or without indicators', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-22T12:00:00Z') })
+  rowsByTable = {
+    visitation_days: [
+      { date: '2027-01-23', status: 'pappa_mamma', note: 'Notat' },
+      { date: '2027-01-24', status: 'mamma_pappa' },
+    ],
+    activities: [{ id: 'a', title: 'Svømming', schedule_type: 'single', specific_date: '2027-01-23' }],
+  }
+  const root = createRoot(document.getElementById('root'))
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    const tile = day => [...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === day)
+    for (const [day, direction] of [['23', 'P → M'], ['24', 'M → P']]) {
+      assert.equal(tile(day).querySelector('.day-label').textContent, 'Byttedag')
+      assert.equal(tile(day).querySelector('.day-direction').textContent, direction)
+      assert.ok(tile(day).querySelector(':scope > .day-label'))
+      assert.ok(tile(day).querySelector(':scope > .day-direction'))
+    }
+    assert.ok(tile('23').querySelector('.note-dot'))
+    assert.ok(tile('23').querySelector('.activity-dot'))
+    assert.equal(tile('24').querySelector('.note-dot'), null)
+  } finally {
+    await act(async () => { root.unmount() })
+    rowsByTable = {}
+  }
+})
+
 after(async () => {
   await server?.close()
   dom?.window.close()
