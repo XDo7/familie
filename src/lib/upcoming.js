@@ -1,3 +1,5 @@
+import { birthdaySuffix, getSpecialDay } from '../utils/specialDays.js'
+
 const swapLabels = { mamma_pappa: 'Byttedag M → P', pappa_mamma: 'Byttedag P → M' }
 const specialSwap = /juleferie|vinterferie|påskeferie|sommerferie|høstferie|kristi himmelfartsdag|planleggingsdag|kl\.\s*(?:12|16)[.:]00|obs:/i
 const generatedWeekend = /^Helg\s*\d+\s*:/i
@@ -23,7 +25,10 @@ export function upcomingItems(days, vacations, activities, today) {
   const limit = `${Number(today.slice(0, 4)) + 1}-12-31`
   const inRange = date => date >= today && date <= limit
   const dates = new Set(Object.keys(days).filter(inRange))
+  const birthdayItems = []
   for (let year = Number(today.slice(0, 4)); year <= Number(limit.slice(0, 4)); year++) {
+    const birthday = getSpecialDay(`${year}-${birthdaySuffix}`)
+    if (inRange(birthday.date)) birthdayItems.push({ ...birthday, key: `birthday-${birthday.date}`, badge: birthday.label })
     for (const suffix of ['04-01', '12-24', '12-31']) {
       const date = `${year}-${suffix}`
       if (inRange(date)) dates.add(date)
@@ -52,6 +57,6 @@ export function upcomingItems(days, vacations, activities, today) {
   const activityItems = activities.filter(activity => activity.schedule_type === 'single' && inRange(activity.specific_date))
     .map(activity => ({ date: activity.specific_date, key: `activity-${activity.id}`, badge: 'Aktivitet', activity }))
 
-  return [...dayItems, ...vacationItems, ...activityItems]
+  return [...dayItems, ...vacationItems, ...activityItems, ...birthdayItems]
     .sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key))
 }

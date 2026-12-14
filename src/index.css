@@ -49,6 +49,11 @@ h1,h2,h3,p{margin-top:0}
 .note-dot{position:absolute;right:8px;top:8px;width:5px;height:5px;border-radius:50%;background:currentColor}
 .activity-dot{position:absolute;right:6px;top:6px;width:9px;height:9px;border:1px solid #082f33;border-radius:50%;background:#22d3ee;box-shadow:0 0 0 1px #fff}
 .day-tile.has-activity .note-dot{right:20px}
+.day-tile.has-birthday{min-height:56px}
+.birthday-icon{position:absolute;right:4px;top:4px;display:flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;background:#4c1026;color:#fda4af}
+.day-tile.has-birthday .activity-dot,.day-tile.has-birthday .note-dot{top:23px}
+.birthday-badge{display:inline-flex;align-items:center;gap:5px;margin:12px 0 0;padding:6px 10px;border-radius:10px;background:#4c1026;color:#fecdd3;font-size:12px;font-weight:700}
+.upcoming-badge.birthday-badge{margin-top:6px;background:#4c1026;color:#fecdd3}
 .vacation-badge{display:inline-block;margin:12px 0 0;padding:6px 10px;border-radius:10px;font-size:12px;font-weight:700;overflow-wrap:anywhere}
 .day-activities{margin-top:14px}.activity-row{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;color:#a5f3fc;font-size:13px;padding:5px 0;overflow-wrap:anywhere}.activity-row span{color:#b4bab4}
 .overlay-generator{padding-bottom:24px}.overlay-list{display:grid;gap:8px;margin-top:16px}.overlay-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid #303030;border-radius:12px;background:#1d1d1d}.overlay-item strong,.overlay-item span{display:block;overflow-wrap:anywhere}.overlay-item strong{font-size:13px}.overlay-item span{color:#929a92;font-size:12px;margin-top:4px}.overlay-actions{display:flex;gap:6px;flex-shrink:0}.overlay-actions button{padding:9px}

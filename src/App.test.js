@@ -9,6 +9,7 @@ let server
 let dom
 let App
 let authChange
+let rowsByTable = {}
 
 before(async () => {
   process.env.TZ = 'Europe/Oslo'
@@ -33,7 +34,11 @@ before(async () => {
       getSession: async () => ({ data: { session: { user: { id: 'admin', email: 'pappa@visitation.local' } } }, error: null }),
       onAuthStateChange(callback) { authChange = callback; return { data: { subscription: { unsubscribe() {} } } } },
     },
-    from() { return query },
+    from(table) {
+      return Object.assign(Object.create(query), {
+        then(resolve) { return Promise.resolve({ data: rowsByTable[table] || [], count: 0, error: null }).then(resolve) },
+      })
+    },
     channel() { return channel },
     removeChannel() {},
   }
@@ -47,7 +52,41 @@ before(async () => {
       load(id) { if (id === '\0test-supabase') return 'export const supabase = globalThis.testSupabase' },
     }],
   })
+
   ;({ default: App } = await server.ssrLoadModule('/src/App.jsx'))
+})
+
+test('birthday marker coexists with vacation, activity and note', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-22T12:00:00Z') })
+  rowsByTable = {
+    visitation_days: [{ date: '2027-01-22', status: 'mamma_pappa', note: 'Ta med gave' }],
+    vacations: [{ id: 'v', start_date: '2027-01-22', end_date: '2027-01-22', parent: 'pappa', created_at: '2027-01-01' }],
+    activities: [{ id: 'a', title: 'Svømming', schedule_type: 'single', specific_date: '2027-01-22' }],
+  }
+  const root = createRoot(document.getElementById('root'))
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    const tile = document.querySelector('.selected-day')
+    assert.ok(tile.classList.contains('pappa_ferie'))
+    assert.ok(tile.querySelector('.birthday-icon svg'))
+    assert.ok(tile.querySelector('.activity-dot'))
+    assert.ok(tile.querySelector('.note-dot'))
+    assert.match(tile.getAttribute('aria-label'), /Bursdag/)
+    const card = document.querySelector('.day-card')
+    assert.match(card.textContent, /Byttedag/)
+    assert.match(card.textContent, /Ferie hos Pappa/)
+    assert.match(card.textContent, /Svømming/)
+    assert.match(card.textContent, /Ta med gave/)
+    assert.match(card.querySelector('.birthday-badge').textContent, /Bursdag/)
+    const birthday = [...document.querySelectorAll('.upcoming')].find(item => item.querySelector('.birthday-badge'))
+    assert.match(birthday.textContent, /22\. januar 2027/)
+    assert.ok(birthday.querySelector('.birthday-badge svg'))
+    await act(async () => { [...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === '21').click() })
+    assert.equal(document.querySelector('.day-card .birthday-badge'), null)
+  } finally {
+    await act(async () => { root.unmount() })
+    rowsByTable = {}
+  }
 })
 
 after(async () => {
