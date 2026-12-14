@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import SettingsSection from './SettingsSection.jsx'
 import { supabase } from '../lib/supabase.js'
 import { validDate, validateRange } from '../lib/overlays.js'
 
@@ -61,8 +62,7 @@ export function VacationSettings({ vacations, report }) {
     validateRange(value.start_date, value.end_date, true)
     return { ...value, title: value.title.trim() || null }
   }
-  return <section className="generator overlay-generator">
-    <p className="eyebrow">PLANLEGG FREMOVER</p><h3>Ferier</h3>
+  return <SettingsSection title="Ferier">
     <p className="muted">Ferier vises oppå kalenderen uten å endre dagvalg eller notater.</p>
     <form className="form-stack" onSubmit={event => state.save(event, record)}>
       <label>Forelder<select value={form.parent} onChange={event => change('parent', event.target.value)}><option value="pappa">Pappa (Blå)</option><option value="mamma">Mamma (Lilla)</option></select></label>
@@ -73,7 +73,7 @@ export function VacationSettings({ vacations, report }) {
     </form>
     <Feedback state={state} />
     <div className="overlay-list">{vacations.map(item => <div className="overlay-item" key={item.id}><div><strong>{item.title || `Ferie hos ${item.parent === 'pappa' ? 'Pappa' : 'Mamma'}`}</strong><span>{item.parent === 'pappa' ? 'Pappa' : 'Mamma'} · {item.start_date} – {item.end_date}</span></div><Actions item={item} state={state} /></div>)}</div>
-  </section>
+  </SettingsSection>
 }
 
 export function ActivitySettings({ activities, report }) {
@@ -92,8 +92,7 @@ export function ActivitySettings({ activities, report }) {
       time_label: value.time_label.trim() || null, location: value.location.trim() || null,
     }
   }
-  return <section className="generator overlay-generator">
-    <p className="eyebrow">PLANLEGG FREMOVER</p><h3>Fritidsaktiviteter</h3>
+  return <SettingsSection title="Fritidsaktiviteter">
     <form className="form-stack" onSubmit={event => state.save(event, record)}>
       <label>Navn<input required value={form.title} onChange={event => change('title', event.target.value)} placeholder="Fotballtrening" /></label>
       <label>Type<select value={form.schedule_type} onChange={event => change('schedule_type', event.target.value)}><option value="weekly">Fast ukentlig aktivitet</option><option value="single">Enkeltdag / Arrangement</option></select></label>
@@ -107,5 +106,5 @@ export function ActivitySettings({ activities, report }) {
     </form>
     <Feedback state={state} />
     <div className="overlay-list">{activities.map(item => <div className="overlay-item" key={item.id}><div><strong>{item.title}</strong><span>{item.schedule_type === 'weekly' ? `${weekdays[item.day_of_week]}${item.start_date ? ` fra ${item.start_date}` : ''}${item.end_date ? ` til ${item.end_date}` : ''}` : item.specific_date}{item.time_label ? ` · ${item.time_label}` : ''}{item.location ? ` · ${item.location}` : ''}</span></div><Actions item={item} state={state} /></div>)}</div>
-  </section>
+  </SettingsSection>
 }

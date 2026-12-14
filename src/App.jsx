@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Lock, Settings, X } from 'lucide-react'
 import AppLogo from './components/AppLogo.jsx'
 import { ActivitySettings, VacationSettings } from './components/OverlaySettings.jsx'
+import SettingsSection from './components/SettingsSection.jsx'
 import { supabase } from './lib/supabase.js'
 import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/calendar.js'
 import { baseRotationStatus, generateAnnualSchedule } from './lib/annualSchedule.js'
@@ -181,8 +182,7 @@ function AnnualGenerator({ report }) {
     finally { setBusy(false) }
   }
 
-  return <section className="generator annual-generator">
-    <p className="eyebrow">PLANLEGG FREMOVER</p><h3>Årsplan etter turnus (1 år av gangen)</h3>
+  return <SettingsSection title="Årsplan etter turnus (1 år av gangen)">
     <p className="muted">Genererer fast 6-ukers turnus fra 18. desember 2026. Generering erstatter dagvalg og notater i perioden.</p>
     <div className="year-list">{annualYears.map(year => <div className="year-row" key={year}>
       <div><strong>{year}</strong><span>{counts ? `${counts[year]} dager${counts[year] ? ' utfylt' : ''}` : 'Henter status …'}</span></div>
@@ -191,10 +191,10 @@ function AnnualGenerator({ report }) {
     </div>)}</div>
     {error && <p className="error" role="alert">{error}</p>}{message && <p className="success" role="status">{message}</p>}
     {!counts && error && <button type="button" className="secondary" onClick={() => { setError(''); loadCounts() }}>Prøv igjen</button>}
-  </section>
+  </SettingsSection>
 }
 
-function SettingsModal({ admin, onClose, onLogin, onLogout, report, vacations, activities }) {
+function SettingsPage({ admin, onLogin, onLogout, report, vacations, activities }) {
   const [pattern, setPattern] = useState(Array(42).fill('none'))
   const [start, setStart] = useState('')
   const [weeks, setWeeks] = useState('6')
@@ -246,13 +246,13 @@ function SettingsModal({ admin, onClose, onLogin, onLogout, report, vacations, a
     } catch (err) { setError(`Kunne ikke fylle ut kalenderen: ${err.message}`) }
     finally { setBusy(false) }
   }
-  return <Modal title="Innstillinger for Visitation" onClose={onClose}>
+  return <section className="settings-page" aria-label="Innstillinger">
     <div className="settings-account"><div><strong>{admin ? 'Redigeringsmodus' : 'Visningsmodus'}</strong><p className="muted">{admin ? 'Du er logget inn som administrator.' : 'Logg inn for å gjøre endringer.'}</p></div>
       <button className="secondary" onClick={admin ? onLogout : onLogin}>{admin ? 'Logg ut' : 'Admin innlogging'}</button></div>
     {admin && <VacationSettings report={report} vacations={vacations} />}
     {admin && <ActivitySettings report={report} activities={activities} />}
     {admin && <AnnualGenerator report={report} />}
-    {admin && <div className="generator"><div className="section-title"><div><p className="eyebrow">PLANLEGG FREMOVER</p><h3>6-ukers turnus</h3></div></div>
+    {admin && <SettingsSection title="6-ukers turnus">
       <p className="muted">Trykk på en dag for å endre den. Mønsteret gjentas hver sjette uke.</p>
       <div className="pattern-header"><span />{weekdays.map(day => <span key={day}>{day}</span>)}</div>
       {Array.from({ length: 6 }, (_, week) => <div className="pattern-row" key={week}><span className="week-label">U{week + 1}</span>{weekdays.map((day, index) => {
@@ -267,9 +267,9 @@ function SettingsModal({ admin, onClose, onLogin, onLogout, report, vacations, a
         <p className="hint">Eksisterende dagvalg i perioden overskrives. Notater beholdes.</p>
         <button className="primary" disabled={!templateReady || busy}>{busy ? 'Lagrer …' : 'Fyll ut kalender'}</button>
       </form>
-    </div>}
-    {error && <p className="error" role="alert">{error}</p>}{message && <p className="success" role="status">{message}</p>}
-  </Modal>
+      {error && <p className="error" role="alert">{error}</p>}{message && <p className="success" role="status">{message}</p>}
+    </SettingsSection>}
+  </section>
 }
 
 export default function App() {
@@ -281,6 +281,7 @@ export default function App() {
   const [vacations, setVacations] = useState([])
   const [activities, setActivities] = useState([])
   const [modal, setModal] = useState(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(Boolean(supabase))
   const refreshVersion = useRef(0)
@@ -324,7 +325,10 @@ export default function App() {
       if (authError) setError(`Kunne ikke hente innlogging: ${authError.message}`)
       else setSession(data.session)
     })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession))
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+      if (!nextSession) setSettingsOpen(false)
+    })
     let refreshTimer
     const changed = () => {
       clearTimeout(refreshTimer)
@@ -357,7 +361,7 @@ export default function App() {
   async function logout() {
     const { error: logoutError } = await supabase.auth.signOut()
     if (logoutError) setError(`Kunne ikke logge ut: ${logoutError.message}`)
-    else setModal(null)
+    else setSettingsOpen(false)
   }
   function changeMonth(offset) {
     const nextMonth = new Date(month.getFullYear(), month.getMonth() + offset, 1)
@@ -370,12 +374,13 @@ export default function App() {
       <div className="header-main">
         <div className="header-brand"><AppLogo size={40} /><h1>VISITATION</h1></div>
         <span className="header-divider" aria-hidden="true" />
-        <h2 className="header-title">Vår kalender<span>.</span></h2>
+        <h2 className="header-title">{settingsOpen ? 'Settings' : 'Vår kalender'}<span>.</span></h2>
       </div>
-      <div className="header-actions"><button className="icon-button settings-button" aria-label={admin ? 'Innstillinger' : 'Admin innlogging'} onClick={() => setModal(admin ? 'settings' : 'login')}>{admin ? <Settings size={20} /> : <Lock size={20} />}</button></div>
+      <div className="header-actions"><button className={`icon-button settings-button${settingsOpen ? ' active' : ''}`} aria-label={admin ? 'Innstillinger' : 'Admin innlogging'} aria-pressed={admin ? settingsOpen : undefined} onClick={() => admin ? setSettingsOpen(open => !open) : setModal('login')}>{admin ? <Settings size={20} /> : <Lock size={20} />}</button></div>
     </header>
     {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
     {error && <div className="notice" role="alert">{error}</div>}
+    {settingsOpen && admin ? <SettingsPage admin={admin} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} /> : <>
     <section className="calendar-card" aria-label="Kalender">
       <div className="month-nav"><button className="icon-button" aria-label="Forrige måned" onClick={() => changeMonth(-1)}><ChevronLeft size={20} /></button><h2>{monthFormat.format(month)}</h2><button className="icon-button" aria-label="Neste måned" onClick={() => changeMonth(1)}><ChevronRight size={20} /></button></div>
       <div className="calendar-grid weekday-row">{weekdays.map(day => <span key={day}>{day}</span>)}</div>
@@ -400,7 +405,7 @@ export default function App() {
       {item.title && <p>{item.title}</p>}{item.note && <p>{item.note}</p>}
     </div>) : <p className="muted">Ingen kommende byttedager, ferier eller notater.</p>}</div></details></div>
     <footer>LAGET FOR FAMILIEN <span>♥</span></footer>
+    </>}
     {modal === 'login' && <Login onClose={() => setModal(null)} />}
-    {modal === 'settings' && <SettingsModal admin={admin} onClose={() => setModal(null)} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} />}
   </main>
 }
