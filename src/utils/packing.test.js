@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { getChecklistTargetDate, getPackingProgress } from './packing.js'
+import { getChecklistTargetDate, getPackingProgress, getVisiblePackingItems } from './packing.js'
 
 const rotationFallback = () => 'pappa'
 const days = {
@@ -36,4 +36,32 @@ test('checks are independent for each handover and old checks remain intact', ()
   assert.deepEqual(getPackingProgress(items, forDate('2026-12-21')), { done: 1, total: 2 })
   assert.deepEqual(getPackingProgress(items, forDate('2027-01-01')), { done: 0, total: 2 })
   assert.deepEqual(getPackingProgress(items, forDate('2026-12-21')), { done: 1, total: 2 })
+})
+
+test('empty packing list has no visible items or progress', () => {
+  const visible = getVisiblePackingItems([], '2026-12-18')
+  assert.deepEqual(visible, [])
+  assert.deepEqual(getPackingProgress(visible, []), { done: 0, total: 0 })
+})
+
+test('one-off items belong only to their handover and recurring items carry checks independently', () => {
+  const items = [
+    { id: 'one', active: true, locked: false, swap_date: '2026-12-18', sort_order: 0, created_at: '2026-01-01' },
+    { id: 'recurring', active: true, locked: true, swap_date: null, sort_order: 9, created_at: '2026-01-01' },
+    { id: 'hidden', active: false, locked: true, swap_date: null, sort_order: 0, created_at: '2026-01-01' },
+  ]
+  const checks = [{ swap_date: '2026-12-18', item_id: 'recurring', checked: true }]
+  const first = getVisiblePackingItems(items, '2026-12-18')
+  const next = getVisiblePackingItems(items, '2026-12-21')
+  assert.deepEqual(first.map(item => item.id), ['recurring', 'one'])
+  assert.deepEqual(next.map(item => item.id), ['recurring'])
+  assert.deepEqual(getPackingProgress(first, checks.filter(check => check.swap_date === '2026-12-18')), { done: 1, total: 2 })
+  assert.deepEqual(getPackingProgress(next, checks.filter(check => check.swap_date === '2026-12-21')), { done: 0, total: 1 })
+})
+
+test('visible items are ordered by lock, sort order, creation date and id', () => {
+  const item = (id, locked, sort_order, created_at) => ({ id, active: true, locked, swap_date: locked ? null : '2026-12-18', sort_order, created_at })
+  const items = [item('c', false, 1, '2026-01-02'), item('b', false, 1, '2026-01-01'), item('a', false, 1, '2026-01-01'), item('d', true, 5, '2026-01-02')]
+  assert.deepEqual(getVisiblePackingItems(items, '2026-12-18').map(row => row.id), ['d', 'a', 'b', 'c'])
+  assert.deepEqual(getVisiblePackingItems(items, null).map(row => row.id), ['d'])
 })

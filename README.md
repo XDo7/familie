@@ -22,7 +22,7 @@ For både nye og eksisterende prosjekter, kjør også `supabase/backup-migration
 
 Opprett foreldrekontoene i Supabase Auth med passord. Standardadressene er `pappa@visitation.local` og `mamma@visitation.local`; andre adresser konfigureres med henholdsvis `VITE_ADMIN_EMAIL` og `VITE_MAMMA_EMAIL`. Foreldrene velger rolle og skriver bare passord ved innlogging. Adressene må være ulike.
 
-Kjør `supabase/packing-migration.sql` for pakkeliste og Realtime. Migrasjonen tillater som standard at `xdoseven@gmail.com` og `mamma@visitation.local` endrer tingene; endre adressene i policyene til de samme som `VITE_ADMIN_EMAIL` og `VITE_MAMMA_EMAIL` før SQL-en kjøres. Kjør migrasjonen på nytt ved endring av adressene.
+Kjør først `supabase/packing-migration.sql` og deretter `supabase/packing-lock-migration.sql` for pakkeliste, tilgang og Realtime. Kjør alltid låsemigrasjonen sist hvis den første migrasjonen kjøres på nytt. Eksisterende ting uten dato beholdes som låste ting på alle byttedager; ingen nye standardting opprettes. For å bruke låsefunksjonen må Pappa logge inn med `xdoseven@gmail.com`, og `VITE_ADMIN_EMAIL` må settes til denne adressen.
 
 Kjør deretter `supabase/messages-migration.sql` for meldinger, Realtime og administratorbegrensede skrive- og backup-policyer. Hvis Pappa bruker en annen adresse enn standardadressen, endre `admin_email` i migrasjonen til samme adresse som `VITE_ADMIN_EMAIL` før SQL-en kjøres. Kjør migrasjonen på nytt ved endring av administratoradresse. Variablene er offentlige og må ikke brukes som hemmeligheter.
 
@@ -58,7 +58,7 @@ Reset Options kan slette alle lagrede dager og notater mens den lagrede 6-ukers 
 
 Trykk på en dato for å se status og notat i kortet under kalenderen. Administrator kan også redigere den valgte dagen direkte i kortet.
 
-Pakkelisten i dagskortet gjelder valgt byttedag, eller neste byttedag fra i dag når en annen dag er valgt. Hver byttedag har egne avkryssinger, som synkroniseres mellom enheter og bevares for tidligere datoer. Innlogget Pappa og Mamma kan legge til og slette ting; sletting fjerner også tingens tidligere avkryssinger. Alle med prosjektets offentlige Supabase-nøkkel kan lese og endre avkryssingene, også uten PIN; PIN beskytter ikke databasetilgang.
+Pakkelisten i dagskortet gjelder valgt byttedag, eller neste byttedag fra i dag når en annen dag er valgt. Alle kan legge til og slette ulåste ting for denne dagen. Pappa kan låse ting for alle byttedager eller låse dem opp igjen for den valgte dagen; bare Pappa kan slette låste ting. Hver byttedag har egne avkryssinger, også for låste ting. Sletting fjerner tingens tidligere avkryssinger. Alle med prosjektets offentlige Supabase-nøkkel kan lese og endre ulåste ting og avkryssinger, også uten PIN; PIN beskytter ikke databasetilgang.
 
 Øverst i dagskortet viser «Hos hvem i dag?» alltid dagens lokale samvær og neste bytte eller feriestart innen 180 dager, uavhengig av valgt dato. Ferie overstyrer lagret dagvalg, og manglende dagvalg følger den faste seksukersturnusen. Byttedager som dekkes av ferie vises ikke som kommende bytter.
 

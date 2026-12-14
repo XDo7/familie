@@ -43,11 +43,6 @@ create policy "Anyone can update packing checks" on public.packing_checks for up
 drop policy if exists "Anyone can delete packing checks" on public.packing_checks;
 create policy "Anyone can delete packing checks" on public.packing_checks for delete to anon, authenticated using (true);
 
-insert into public.packing_items (label, sort_order)
-select starter.label, starter.sort_order
-from (values ('Gymtøy', 0), ('Lader', 1), ('Fotballsko', 2), ('Regntøy', 3), ('Medisiner', 4)) as starter(label, sort_order)
-where not exists (select 1 from public.packing_items);
-
 do $$
 begin
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'packing_items') then
