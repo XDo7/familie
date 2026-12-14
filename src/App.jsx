@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Lock, Settings, X } from 'lucide-react'
 import AppLogo from './components/AppLogo.jsx'
+import BackupSettings from './components/BackupSettings.jsx'
 import { ActivitySettings, VacationSettings } from './components/OverlaySettings.jsx'
 import SettingsSection from './components/SettingsSection.jsx'
 import { supabase } from './lib/supabase.js'
@@ -194,7 +195,7 @@ function AnnualGenerator({ report }) {
   </SettingsSection>
 }
 
-function SettingsPage({ admin, onLogin, onLogout, report, vacations, activities }) {
+function SettingsPage({ admin, email, onLogin, onLogout, report, vacations, activities }) {
   const [pattern, setPattern] = useState(Array(42).fill('none'))
   const [start, setStart] = useState('')
   const [weeks, setWeeks] = useState('6')
@@ -202,21 +203,24 @@ function SettingsPage({ admin, onLogin, onLogout, report, vacations, activities 
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [templateReady, setTemplateReady] = useState(false)
+  const [templateVersion, setTemplateVersion] = useState(0)
 
   useEffect(() => {
     if (!admin || !supabase) return
     let active = true
+    setTemplateReady(false)
     async function load() {
       const { data, error: loadError } = await supabase.from('shift_templates').select('pattern').eq('id', 1).maybeSingle()
       if (!active) return
       if (loadError) setError(`Kunne ikke hente turnusen: ${loadError.message}`)
       else if (data && Array.isArray(data.pattern) && data.pattern.length === 42 && data.pattern.every(value => choices.includes(value))) setPattern(data.pattern)
       else if (data) { setError('Den lagrede turnusen er ugyldig.'); return }
+      else setPattern(Array(42).fill('none'))
       if (!loadError) setTemplateReady(true)
     }
     load()
     return () => { active = false }
-  }, [admin])
+  }, [admin, templateVersion])
   function cycle(index) {
     setPattern(current => current.map((value, i) => i === index ? choices[(choices.indexOf(value) + 1) % choices.length] : value))
     setMessage('')
@@ -269,6 +273,7 @@ function SettingsPage({ admin, onLogin, onLogout, report, vacations, activities 
       </form>
       {error && <p className="error" role="alert">{error}</p>}{message && <p className="success" role="status">{message}</p>}
     </SettingsSection>}
+    {admin && <BackupSettings email={email} report={async reloadTemplate => { if (reloadTemplate) setTemplateVersion(version => version + 1); await report() }} />}
   </section>
 }
 
@@ -380,7 +385,7 @@ export default function App() {
     </header>
     {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
     {error && <div className="notice" role="alert">{error}</div>}
-    {settingsOpen && admin ? <SettingsPage admin={admin} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} /> : <>
+    {settingsOpen && admin ? <SettingsPage admin={admin} email={session.user.email} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} /> : <>
     <section className="calendar-card" aria-label="Kalender">
       <div className="month-nav"><button className="icon-button" aria-label="Forrige måned" onClick={() => changeMonth(-1)}><ChevronLeft size={20} /></button><h2>{monthFormat.format(month)}</h2><button className="icon-button" aria-label="Neste måned" onClick={() => changeMonth(1)}><ChevronRight size={20} /></button></div>
       <div className="calendar-grid weekday-row">{weekdays.map(day => <span key={day}>{day}</span>)}</div>
