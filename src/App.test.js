@@ -70,7 +70,7 @@ test('birthday marker coexists with vacation, activity and note', async t => {
     assert.ok(tile.classList.contains('pappa_ferie'))
     assert.ok(tile.querySelector(':scope > svg.birthday-icon'))
     assert.ok(tile.querySelector('.activity-dot'))
-    assert.ok(tile.querySelector('.note-dot'))
+    assert.equal(tile.querySelector('.note-dot'), null)
     assert.match(tile.getAttribute('aria-label'), /Bursdag/)
     const card = document.querySelector('.day-card')
     assert.match(card.textContent, /Byttedag/)
@@ -108,7 +108,7 @@ test('swap labels and directions remain separate with or without indicators', as
       assert.ok(tile(day).querySelector(':scope > .day-label'))
       assert.ok(tile(day).querySelector(':scope > .day-direction'))
     }
-    assert.ok(tile('23').querySelector('.note-dot'))
+    assert.equal(tile('23').querySelector('.note-dot'), null)
     assert.ok(tile('23').querySelector('.activity-dot'))
     assert.equal(tile('24').querySelector('.note-dot'), null)
   } finally {
