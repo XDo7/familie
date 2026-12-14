@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Mail, Send, X } from 'lucide-react'
+import { Mail, Send, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
 import { hasUnreadMessages } from '../lib/parentMessages.js'
 
@@ -13,6 +13,7 @@ export default function Mailbox({ user, role, onLogout }) {
   const [error, setError] = useState('')
   const [realtimeError, setRealtimeError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [messageBusy, setMessageBusy] = useState(null)
   const refreshRef = useRef(() => {})
   const otherRole = role === 'pappa' ? 'mamma' : 'pappa'
   const readColumn = role === 'pappa' ? 'read_by_pappa' : 'read_by_mamma'
@@ -74,6 +75,35 @@ export default function Mailbox({ user, role, onLogout }) {
     else { setBody(''); refreshRef.current() }
   }
 
+  async function react(message, reaction) {
+    if (messageBusy) return
+    setMessageBusy(message.id)
+    setError('')
+    const nextReaction = message.reaction === reaction ? null : reaction
+    const { error: reactionError } = await supabase.from('parent_messages')
+      .update({ reaction: nextReaction })
+      .eq('id', message.id).eq('sender_role', otherRole)
+    if (reactionError) setError(`Kunne ikke lagre reaksjonen: ${reactionError.message}`)
+    else {
+      setMessages(rows => rows.map(row => row.id === message.id ? { ...row, reaction: nextReaction } : row))
+      await refreshRef.current()
+    }
+    setMessageBusy(null)
+  }
+
+  async function deleteMessage(message) {
+    if (messageBusy || !window.confirm('Slette meldingen?')) return
+    setMessageBusy(message.id)
+    setError('')
+    const { error: deleteError } = await supabase.from('parent_messages').delete().eq('id', message.id).eq('sender_role', role)
+    if (deleteError) setError(`Kunne ikke slette meldingen: ${deleteError.message}`)
+    else {
+      setMessages(rows => rows.filter(row => row.id !== message.id))
+      await refreshRef.current()
+    }
+    setMessageBusy(null)
+  }
+
   return <>
     <button className="icon-button mail-button" aria-label={unread ? 'Meldinger, uleste meldinger' : 'Meldinger'} onClick={() => setOpen(true)}>
       <Mail size={20} />{unread && <span className="mail-unread bg-red-500" aria-hidden="true" />}
@@ -86,6 +116,16 @@ export default function Mailbox({ user, role, onLogout }) {
           {messages.map(message => <article key={message.id} className={`message-bubble ${message.sender_role === role ? 'own' : ''}`}>
             <div className="message-meta"><span className={`message-role ${message.sender_role}`}>{message.sender_role === 'pappa' ? 'Pappa' : 'Mamma'}</span><time dateTime={message.created_at}>{dateFormat.format(new Date(message.created_at)).replace(/\.$/, '')} kl. {timeFormat.format(new Date(message.created_at))}</time></div>
             <p>{message.body}</p>
+            <div className="message-actions">
+              {message.sender_role !== role ? <>
+                <button type="button" className={`reaction-button ${message.reaction === 'up' ? 'up active' : ''}`} aria-label="Tommel opp" aria-pressed={message.reaction === 'up'} disabled={messageBusy !== null} onClick={() => react(message, 'up')}><ThumbsUp size={18} /></button>
+                <button type="button" className={`reaction-button ${message.reaction === 'down' ? 'down active' : ''}`} aria-label="Tommel ned" aria-pressed={message.reaction === 'down'} disabled={messageBusy !== null} onClick={() => react(message, 'down')}><ThumbsDown size={18} /></button>
+              </> : <>
+                {message.reaction === 'up' && <span className="reaction-badge up" aria-label="Mottakeren svarte tommel opp" role="img"><ThumbsUp size={18} /></span>}
+                {message.reaction === 'down' && <span className="reaction-badge down" aria-label="Mottakeren svarte tommel ned" role="img"><ThumbsDown size={18} /></span>}
+                <button type="button" className="message-delete" aria-label="Slett melding" disabled={messageBusy !== null} onClick={() => deleteMessage(message)}><Trash2 size={16} /></button>
+              </>}
+            </div>
           </article>)}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
