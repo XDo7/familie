@@ -60,11 +60,11 @@ Under Backup kan administrator laste ned eller importere en JSON-sikkerhetskopi,
 
 Backup omfatter ikke bytteforespørsler, dagsbytter eller henting og levering. Reset Options kan slette alle lagrede dager og notater mens den lagrede 6-ukers turnusen beholdes, eller i tillegg slette alle ferier og aktiviteter. Turnusen, cloud backup, dagsbytter og henting og levering beholdes ved begge nullstillingene.
 
-Trykk på en dato for å se status og notat i kortet under kalenderen. Administrator kan også redigere den valgte dagen direkte i kortet.
+Trykk på en dato for å se status og notat i kortet under kalenderen. Trykk på datooverskriften for å lukke eller åpne detaljene; de er åpne som standard. Administrator kan også redigere den valgte dagen direkte i kortet.
 
 Pakkelisten i dagskortet gjelder valgt byttedag, eller neste byttedag fra i dag når en annen dag er valgt. Alle kan legge til og slette ulåste ting for denne dagen. Pappa kan låse ting for alle byttedager eller låse dem opp igjen for den valgte dagen; bare Pappa kan slette låste ting. Hver byttedag har egne avkryssinger, også for låste ting. Sletting fjerner tingens tidligere avkryssinger. Alle med prosjektets offentlige Supabase-nøkkel kan lese og endre ulåste ting og avkryssinger, også uten PIN; PIN beskytter ikke databasetilgang.
 
-Øverst i dagskortet viser «Hos hvem i dag?» alltid dagens lokale samvær og neste bytte eller feriestart innen 180 dager, uavhengig av valgt dato. Ferie overstyrer dagsbytte, som overstyrer lagret dagvalg; manglende dagvalg følger den faste seksukersturnusen. Byttedager som dekkes av ferie eller dagsbytte vises ikke som kommende bytter.
+Øverst i dagskortet vises alltid dagens lokale samvær og neste bytte eller feriestart innen 180 dager, uavhengig av valgt dato. Ferie overstyrer dagsbytte, som overstyrer lagret dagvalg; manglende dagvalg følger den faste seksukersturnusen. Byttedager som dekkes av ferie eller dagsbytte vises ikke som kommende bytter.
 
 Trykk på logoen eller VISITATION i toppteksten for å gå tilbake til kalenderen og velge dagens lokale dato. Åpen redigering lukkes.
 

@@ -93,6 +93,44 @@ test('birthday marker coexists with vacation, activity and note', async t => {
   }
 })
 
+test('selected day details start open and can be collapsed without losing edits', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-20T12:00:00Z') })
+  rowsByTable = { visitation_days: [{ date: '2026-12-20', status: 'pappa', note: 'Husk jakke' }] }
+  const root = createRoot(document.getElementById('root'))
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    const heading = document.querySelector('.day-card-heading button')
+    const body = document.getElementById(heading.getAttribute('aria-controls'))
+    const summary = document.querySelector('.stay-summary')
+    assert.equal(heading.getAttribute('aria-expanded'), 'true')
+    assert.equal(body.hidden, false)
+    assert.equal(heading.querySelector('.status-badge'), null)
+    assert.equal(body.querySelector('.day-badges .status-badge').textContent, 'Pappa')
+    assert.ok(body.querySelector('.day-note'))
+    assert.doesNotMatch(summary.textContent, /HOS HVEM I DAG/)
+    assert.match(summary.textContent, /I dag er du hos Pappa/)
+    assert.match(summary.textContent, /Neste bytte:/)
+    assert.ok(summary.querySelector('.dot'))
+    assert.ok(heading.querySelector('.lucide-chevron-up'))
+    const packingHeading = body.querySelector('.packing-heading')
+    assert.equal(packingHeading.querySelector('.packing-title').textContent, 'Pakkeliste0 / 0')
+    assert.ok(packingHeading.lastElementChild.matches('svg'))
+    await act(async () => { body.querySelector('.day-edit-button').click() })
+    await act(async () => { heading.click() })
+    assert.equal(heading.getAttribute('aria-expanded'), 'false')
+    assert.equal(body.hidden, true)
+    assert.ok(heading.querySelector('.lucide-chevron-down'))
+    assert.equal(summary.hidden, false)
+    await act(async () => { heading.click() })
+    assert.equal(heading.getAttribute('aria-expanded'), 'true')
+    assert.equal(body.hidden, false)
+    assert.ok(body.querySelector('.day-edit'))
+  } finally {
+    await act(async () => { root.unmount() })
+    rowsByTable = {}
+  }
+})
+
 test('swap labels and directions remain separate with or without indicators', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-22T12:00:00Z') })
   rowsByTable = {

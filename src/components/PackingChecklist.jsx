@@ -129,8 +129,8 @@ export default function PackingChecklist({ targetDate, selectedIsSwap, isAdmin }
   const progress = getPackingProgress(activeItems, checks)
   return <section className="packing">
     <button type="button" className="packing-heading" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-      <span><strong>Pakkeliste</strong><small>{targetDate ? `Til byttedag ${dateFormat.format(parseDate(targetDate))}` : 'Ingen byttedag de neste 60 dagene'}</small></span>
-      <span className="packing-progress">{progress.done} / {progress.total}<ChevronDown size={18} aria-hidden="true" /></span>
+      <span><span className="packing-title"><strong>Pakkeliste</strong><span className="packing-progress">{progress.done} / {progress.total}</span></span><small>{targetDate ? `Til byttedag ${dateFormat.format(parseDate(targetDate))}` : 'Ingen byttedag de neste 60 dagene'}</small></span>
+      <ChevronDown size={18} aria-hidden="true" />
     </button>
     {open && <div className="packing-content">
       {error && <p className="error" role="alert">{error}</p>}
