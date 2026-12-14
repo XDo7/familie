@@ -1,6 +1,6 @@
 create table if not exists public.visitation_days (
   date text primary key check (date ~ '^\d{4}-\d{2}-\d{2}$'),
-  status text not null check (status in ('none', 'pappa', 'mamma', 'pappa_mamma', 'mamma_pappa')),
+  status text not null check (status in ('none', 'pappa', 'mamma', 'pappa_mamma', 'mamma_pappa', 'pappa_ferie', 'mamma_ferie')),
   note text,
   updated_at timestamptz not null default now()
 );

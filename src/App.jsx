@@ -3,11 +3,15 @@ import { ChevronDown, ChevronLeft, ChevronRight, Lock, Settings, X } from 'lucid
 import AppLogo from './components/AppLogo.jsx'
 import { supabase } from './lib/supabase.js'
 import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/calendar.js'
-import { generateAnnualSchedule } from './lib/annualSchedule.js'
+import { baseRotationStatus, generateAnnualSchedule } from './lib/annualSchedule.js'
+import { vacationBoundary, vacationRows, vacationStatuses } from './lib/vacation.js'
+import { norwegianHolidays } from './utils/norwegianHolidays.js'
 
-const labels = { none: 'Ingen', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'P → M', mamma_pappa: 'M → P' }
-const statusLabels = { none: 'Ingen registrering', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'Byttedag (Pappa → Mamma)', mamma_pappa: 'Byttedag (Mamma → Pappa)' }
+const labels = { none: 'Ingen', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'P → M', mamma_pappa: 'M → P', pappa_ferie: 'Pappa ferie', mamma_ferie: 'Mamma ferie' }
+const statusLabels = { none: 'Ingen registrering', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'Byttedag (Pappa → Mamma)', mamma_pappa: 'Byttedag (Mamma → Pappa)', pappa_ferie: 'Pappa ferie', mamma_ferie: 'Mamma ferie' }
 const choices = ['pappa', 'mamma', 'pappa_mamma', 'mamma_pappa', 'none']
+const dayChoices = ['pappa', 'mamma', 'pappa_mamma', 'mamma_pappa', 'pappa_ferie', 'mamma_ferie', 'none']
+const isSwapStatus = status => status === 'pappa_mamma' || status === 'mamma_pappa'
 const familyPin = import.meta.env.VITE_FAMILY_PIN || '1234'
 const monthFormat = new Intl.DateTimeFormat('nb-NO', { month: 'long', year: 'numeric' })
 const dateFormat = new Intl.DateTimeFormat('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -72,7 +76,7 @@ function Login({ onClose }) {
   </Modal>
 }
 
-function DayCard({ date, day, admin, onSave }) {
+function DayCard({ date, day, holiday, admin, onSave }) {
   const [editing, setEditing] = useState(false)
   const [status, setStatus] = useState(day?.status || 'none')
   const [note, setNote] = useState(day?.note || '')
@@ -98,14 +102,60 @@ function DayCard({ date, day, admin, onSave }) {
       <h2>{dateFormat.format(parseDate(date))}</h2>
       <span className={`status-badge ${currentStatus}`}>{statusLabels[currentStatus]}</span>
     </div>
+    {holiday && <p className="holiday-badge">Helligdag: {holiday}</p>}
     <div className="day-note"><p className="eyebrow">NOTAT</p><p className={day?.note ? '' : 'muted'}>{day?.note || 'Ingen notater for denne dagen'}</p></div>
     {admin && (editing ? <form onSubmit={save} className="form-stack day-edit">
       <p className="muted">Hvem er barnet hos denne dagen?</p>
-      <div className="choice-grid">{choices.map(choice => <button type="button" key={choice} onClick={() => setStatus(choice)} aria-pressed={status === choice} className={`choice ${status === choice ? 'selected' : ''}`}><span className={`dot ${choice}`} />{choice === 'none' ? 'Fjern' : choice.includes('_') ? `Byttedag ${labels[choice]}` : labels[choice]}</button>)}</div>
+      <div className="choice-grid">{dayChoices.map(choice => <button type="button" key={choice} onClick={() => setStatus(choice)} aria-pressed={status === choice} className={`choice ${status === choice ? 'selected' : ''}`}><span className={`dot ${choice}`} />{choice === 'none' ? 'Fjern' : isSwapStatus(choice) ? `Byttedag ${labels[choice]}` : labels[choice]}</button>)}</div>
       <label>Notat <span className="optional">valgfritt</span><textarea rows="3" value={note} onChange={event => setNote(event.target.value)} placeholder="For eksempel: Hentes på skolen 16:00" /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="day-edit-actions"><button className="primary" disabled={busy}>{busy ? 'Lagrer …' : 'Lagre dag'}</button><button type="button" className="secondary" disabled={busy} onClick={() => setEditing(false)}>Avbryt</button></div>
     </form> : <button type="button" className="secondary day-edit-button" onClick={startEditing}>Rediger dag</button>)}
+  </section>
+}
+
+function VacationGenerator({ report }) {
+  const [parent, setParent] = useState('pappa')
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+
+  async function changeVacation(event, remove = false) {
+    event.preventDefault()
+    setError(''); setMessage('')
+    let rows
+    try { rows = vacationRows(start, end, parent, note) }
+    catch (err) { setError(err.message); return }
+    if (!window.confirm(remove
+      ? 'Fjerne feriestatus og notater på feriedager i perioden? Tidligere dagvalg kan ikke gjenopprettes.'
+      : 'Lagre ferieperioden? Eksisterende dagvalg og notater i perioden overskrives.')) return
+    setBusy(true)
+    try {
+      const query = remove
+        ? supabase.from('visitation_days').update({ status: 'none', note: null, updated_at: new Date().toISOString() }).gte('date', start).lte('date', end).in('status', vacationStatuses)
+        : supabase.from('visitation_days').upsert(rows, { onConflict: 'date' })
+      const { error: saveError } = await query
+      if (saveError) throw saveError
+      setMessage(remove ? 'Ferie i perioden er fjernet.' : 'Ferieperioden er lagret.')
+      await report()
+    } catch (err) { setError(`Kunne ikke ${remove ? 'fjerne' : 'lagre'} ferieperioden: ${err.message}`) }
+    finally { setBusy(false) }
+  }
+
+  return <section className="generator vacation-generator">
+    <p className="eyebrow">PLANLEGG FREMOVER</p><h3>Legg til ferie (egendefinert periode)</h3>
+    <form className="form-stack" onSubmit={changeVacation}>
+      <label>Forelder<select value={parent} onChange={event => setParent(event.target.value)}><option value="pappa">Pappa (Blå)</option><option value="mamma">Mamma (Lilla)</option></select></label>
+      <div className="form-row"><label>Fra dato<input type="date" value={start} onChange={event => setStart(event.target.value)} required /></label><label>Til dato<input type="date" value={end} min={start || undefined} onChange={event => setEnd(event.target.value)} required /></label></div>
+      <label>Merknad / Tittel <span className="optional">valgfritt</span><input value={note} onChange={event => setNote(event.target.value)} placeholder="Sommerferie uke 28–29" /></label>
+      <p className="hint">Begge datoer er inkludert. Lagring erstatter dagvalg og notater. Fjerning nullstiller bare feriedager og gjenoppretter ikke tidligere innhold.</p>
+      <button className="primary" disabled={busy}>{busy ? 'Lagrer …' : 'Lagre ferieperiode'}</button>
+      <button type="button" className="secondary" disabled={busy} onClick={event => changeVacation(event, true)}>Fjern ferie i valgt periode</button>
+    </form>
+    {error && <p className="error" role="alert">{error}</p>}{message && <p className="success" role="status">{message}</p>}
   </section>
 }
 
@@ -238,6 +288,7 @@ function SettingsModal({ admin, onClose, onLogin, onLogout, report }) {
   return <Modal title="Innstillinger for Visitation" onClose={onClose}>
     <div className="settings-account"><div><strong>{admin ? 'Redigeringsmodus' : 'Visningsmodus'}</strong><p className="muted">{admin ? 'Du er logget inn som administrator.' : 'Logg inn for å gjøre endringer.'}</p></div>
       <button className="secondary" onClick={admin ? onLogout : onLogin}>{admin ? 'Logg ut' : 'Admin innlogging'}</button></div>
+    {admin && <VacationGenerator report={report} />}
     {admin && <AnnualGenerator report={report} />}
     {admin && <div className="generator"><div className="section-title"><div><p className="eyebrow">PLANLEGG FREMOVER</p><h3>6-ukers turnus</h3></div></div>
       <p className="muted">Trykk på en dag for å endre den. Mønsteret gjentas hver sjette uke.</p>
@@ -314,15 +365,16 @@ export default function App() {
     return () => { active = false; clearTimeout(refreshTimer); refreshVersion.current++; subscription.unsubscribe(); supabase.removeChannel(channel) }
   }, [unlocked, refresh])
   const tiles = useMemo(() => monthDays(month), [month])
+  const holidays = useMemo(() => norwegianHolidays(month.getFullYear()), [month])
   const today = dateKey(new Date())
   const monthPrefix = dateKey(month).slice(0, 7)
   const counts = Object.values(days).filter(day => day.date.startsWith(monthPrefix)).reduce((acc, day) => {
-    if (day.status === 'pappa') acc.pappa += 1
-    if (day.status === 'mamma') acc.mamma += 1
-    if (day.status === 'pappa_mamma' || day.status === 'mamma_pappa') acc.swap += 1
+    if (day.status === 'pappa' || day.status === 'pappa_ferie') acc.pappa += 1
+    if (day.status === 'mamma' || day.status === 'mamma_ferie') acc.mamma += 1
+    if (isSwapStatus(day.status)) acc.swap += 1
     return acc
   }, { pappa: 0, mamma: 0, swap: 0 })
-  const upcoming = Object.values(days).filter(day => day.date >= today && (day.note || day.status === 'pappa_mamma' || day.status === 'mamma_pappa')).sort((a, b) => a.date.localeCompare(b.date))
+  const upcoming = Object.values(days).filter(day => day.date >= today && (vacationStatuses.includes(day.status) ? vacationBoundary(day, days) : day.note || isSwapStatus(day.status))).sort((a, b) => a.date.localeCompare(b.date))
   async function saveDay(date, status, note) {
     if (!supabase || !admin) return 'Du må være logget inn for å redigere.'
     const trimmed = note.trim()
@@ -354,15 +406,18 @@ export default function App() {
       <div className="calendar-grid weekday-row">{weekdays.map(day => <span key={day}>{day}</span>)}</div>
       <div className="calendar-grid">{tiles.map((date, index) => {
         if (!date) return <div key={`empty-${index}`} />
-        const key = dateKey(date); const day = days[key]; const status = day?.status || 'none'; const isSwap = status === 'pappa_mamma' || status === 'mamma_pappa'
-        return <button key={key} className={`day-tile ${status} ${key === today ? 'today' : ''} ${key === selectedDate ? 'selected-day' : ''}`} onClick={() => setSelectedDate(key)} aria-pressed={key === selectedDate} aria-label={`${dateFormat.format(date)}, ${isSwap ? `byttedag ${labels[status]}` : labels[status]}${day?.note ? ', har notat' : ''}`}><span className="day-number">{date.getDate()}</span>{status !== 'none' && <span className="day-label">{isSwap ? <>Byttedag <small>{labels[status]}</small></> : labels[status]}</span>}{day?.note && <span className="note-dot" />}</button>
+        const key = dateKey(date); const day = days[key]; const status = day?.status || 'none'; const isSwap = isSwapStatus(status); const isVacation = vacationStatuses.includes(status); const holiday = holidays.get(key)
+        const base = isVacation ? baseRotationStatus(key) : null
+        const baseLabel = base === 'mamma' ? 'Mamma' : 'Pappa eller byttedag'
+        return <button key={key} className={`day-tile ${status} ${holiday ? 'holiday' : ''} ${key === today ? 'today' : ''} ${key === selectedDate ? 'selected-day' : ''}`} onClick={() => setSelectedDate(key)} aria-pressed={key === selectedDate} aria-label={`${dateFormat.format(date)}, ${isSwap ? `byttedag ${labels[status]}` : labels[status]}${holiday ? `, helligdag: ${holiday}` : ''}${isVacation ? `, grunnturnus: ${baseLabel}` : ''}${day?.note ? ', har notat' : ''}`}><span className="day-number">{date.getDate()}</span>{status !== 'none' && <span className="day-label">{isSwap ? <>Byttedag <small>{labels[status]}</small></> : isVacation ? 'Ferie' : labels[status]}</span>}{isVacation && <span className={`rotation-dot ${base === 'mamma' ? 'mamma' : 'pappa'}`} />}{day?.note && <span className="note-dot" />}</button>
       })}</div>
-      <div className="legend"><span><i className="dot pappa" />Pappa</span><span><i className="dot mamma" />Mamma</span><span><i className="dot pappa_mamma" />Byttedag</span></div>
+      <div className="legend"><span><i className="dot pappa" />Pappa</span><span><i className="dot mamma" />Mamma</span><span><i className="dot pappa_mamma" />Byttedag</span><span><i className="dot pappa_ferie" />Ferie (Pappa)</span><span><i className="dot mamma_ferie" />Ferie (Mamma)</span></div>
+      <p className="hint rotation-hint">Prikken på feriedager viser grunnturnus: grønn for Pappa/byttedag, gul for Mamma. Rød kant viser helligdag.</p>
       {loading && <p className="hint">Henter kalender …</p>}
     </section>
-    <DayCard key={`${selectedDate}-${admin}`} date={selectedDate} day={days[selectedDate]} admin={admin} onSave={saveDay} />
+    <DayCard key={`${selectedDate}-${admin}`} date={selectedDate} day={days[selectedDate]} holiday={holidays.get(selectedDate)} admin={admin} onSave={saveDay} />
     <div className="accordions"><details><summary><span><strong>Månedsoversikt</strong><small>Dager hos Pappa &amp; Mamma</small></span><ChevronDown size={20} /></summary><div className="details-content summary-counts"><div><i className="dot pappa" /> Pappa <strong>{counts.pappa} dager</strong></div><div><i className="dot mamma" /> Mamma <strong>{counts.mamma} dager</strong></div><p>Byttedager: {counts.swap} (vises separat)</p></div></details>
-      <details><summary><span><strong>Kommende byttedager &amp; notater</strong><small>Det som skjer fremover</small></span><ChevronDown size={20} /></summary><div className="details-content">{upcoming.length ? upcoming.map(day => <div className="upcoming" key={day.date}><div><strong>{dateFormat.format(parseDate(day.date))}</strong>{day.status.includes('_') && <span>Byttedag · {labels[day.status]}</span>}{day.note && <p>{day.note}</p>}</div></div>) : <p className="muted">Ingen kommende byttedager eller notater.</p>}</div></details></div>
+      <details><summary><span><strong>Kommende byttedager &amp; notater</strong><small>Det som skjer fremover</small></span><ChevronDown size={20} /></summary><div className="details-content">{upcoming.length ? upcoming.map(day => <div className="upcoming" key={day.date}><div><strong>{dateFormat.format(parseDate(day.date))}</strong>{isSwapStatus(day.status) && <span>Byttedag · {labels[day.status]}</span>}{vacationStatuses.includes(day.status) && <span>{labels[day.status]} · {vacationBoundary(day, days)}</span>}{day.note && <p>{day.note}</p>}</div></div>) : <p className="muted">Ingen kommende byttedager eller notater.</p>}</div></details></div>
     <footer>LAGET FOR FAMILIEN <span>♥</span></footer>
     {modal === 'login' && <Login onClose={() => setModal(null)} />}
     {modal === 'settings' && <SettingsModal admin={admin} onClose={() => setModal(null)} onLogin={() => setModal('login')} onLogout={logout} report={refresh} />}
