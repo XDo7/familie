@@ -1,10 +1,10 @@
 # Familie
 
-A minimal Vite and React foundation for Familie.
+En norsk familiekalender for samvær, byttedager og notater.
 
-## Getting started
+## Kom i gang
 
-Use Node.js 22.12 or later, then install dependencies and start the development server:
+Bruk Node.js 22.12 eller nyere:
 
 ```sh
 npm install
@@ -12,8 +12,10 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local` using your Supabase project's URL and publishable/anon key. Restart the dev server after changing these values. Only use a public client key here, never a service-role key: Vite exposes `VITE_` variables in the browser bundle.
+Sett `VITE_SUPABASE_URL` og `VITE_SUPABASE_ANON_KEY` til prosjektets URL og offentlige anon/publishable-nøkkel. Kjør `supabase/schema.sql` i Supabase SQL Editor på et nytt prosjekt, og opprett en administrator i Supabase Auth. Sett eventuelt `VITE_FAMILY_PIN` til en firesifret kode (standard `1234`). Start utviklingsserveren på nytt etter endringer i miljøvariablene.
 
-The starter screen reports whether the client initialized; it does not test network connectivity or verify credentials. When configuration is missing or invalid, the app still renders a warning.
+**Viktig om tilgang:** Familie-PIN er kun en lokal bekvemmelighetslås, ikke beskyttelse av data. Vite-variablene er offentlige, og alle med prosjektets offentlige nøkkel kan lese kalenderen og notatene direkte via Supabase. Ikke lagre sensitive opplysninger. SQL-policyene tillater alle autentiserte brukere å redigere: deaktiver offentlig registrering i Supabase Auth og opprett bare betrodde administratorkontoer. Bruk aldri en service-role-nøkkel i klienten.
 
-Run `npm run build` to generate the production site in `dist`, and `npm run preview` to preview it locally. On Vercel, configure the same environment variables and use the standard Vite build settings.
+Administrator kan redigere dager og notater, eller lagre en 42-dagers turnus i Innstillinger. Startdatoen må være en mandag. Generering overskriver dagvalg i valgt periode, også med «Ingen», men beholder eksisterende notater. Byttedager telles separat i månedsoversikten. Kalenderendringer synkroniseres via Supabase Realtime.
+
+Kjør `npm run build` for produksjonsbygg og `npm run preview` for å forhåndsvise det. På Vercel konfigureres de samme miljøvariablene og standard Vite-bygg brukes.
