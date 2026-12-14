@@ -294,6 +294,7 @@ export default function App() {
   const [modal, setModal] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [messagesOpen, setMessagesOpen] = useState(false)
+  const [deleteMode, setDeleteMode] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(Boolean(supabase))
   const refreshVersion = useRef(0)
@@ -301,6 +302,7 @@ export default function App() {
   const role = parentRole(user, adminEmail, mammaEmail)
   const admin = role === 'pappa'
   const mailbox = useParentMessages(user, role, messagesOpen && Boolean(role))
+  useEffect(() => { setDeleteMode(false) }, [user?.id, role, messagesOpen])
   const refresh = useCallback(async () => {
     if (!supabase) return
     const version = ++refreshVersion.current
@@ -393,14 +395,16 @@ export default function App() {
         <h2 className="header-title">{messagesOpen && role ? 'Meldinger' : settingsOpen ? 'Settings' : 'Vår kalender'}<span>.</span></h2>
       </div>
       <div className="header-actions">
-        {messagesOpen && role && <button className="secondary chat-logout" onClick={logout}>Logg ut</button>}
+        {messagesOpen && role && (admin
+          ? <button type="button" className={`secondary chat-action${deleteMode ? ' active' : ''}`} aria-pressed={deleteMode} onClick={() => setDeleteMode(mode => !mode)}>{deleteMode ? 'Ferdig' : 'Rediger'}</button>
+          : <button className="secondary chat-action" onClick={logout}>Logg ut</button>)}
         {role ? <button className={`icon-button mail-button${messagesOpen ? ' active' : ''}`} aria-label={mailbox.unread ? 'Meldinger, uleste meldinger' : 'Meldinger'} aria-pressed={messagesOpen} onClick={() => { setMessagesOpen(open => !open); setSettingsOpen(false) }}><Mail size={20} />{mailbox.unread && <span className="mail-unread bg-red-500" aria-hidden="true" />}</button> : <button className="icon-button" aria-label="Foreldre-innlogging" onClick={() => setModal('login')}><Lock size={20} /></button>}
         {admin && !messagesOpen && <button className={`icon-button settings-button${settingsOpen ? ' active' : ''}`} aria-label="Innstillinger" aria-pressed={settingsOpen} onClick={() => setSettingsOpen(open => !open)}><Settings size={20} /></button>}
       </div>
     </header>
     {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
     {error && <div className="notice" role="alert">{error}</div>}
-    {messagesOpen && role ? <Mailbox key={`${user.id}-${role}`} role={role} mailbox={mailbox} /> : settingsOpen && admin ? <SettingsPage admin={admin} email={session.user.email} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} /> : <>
+    {messagesOpen && role ? <Mailbox key={`${user.id}-${role}`} role={role} mailbox={mailbox} deleteMode={admin && deleteMode} /> : settingsOpen && admin ? <SettingsPage admin={admin} email={session.user.email} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} /> : <>
     <section className="calendar-card" aria-label="Kalender">
       <div className="month-nav"><button className="icon-button" aria-label="Forrige måned" onClick={() => changeMonth(-1)}><ChevronLeft size={20} /></button><h2>{monthFormat.format(month)}</h2><button className="icon-button" aria-label="Neste måned" onClick={() => changeMonth(1)}><ChevronRight size={20} /></button></div>
       <div className="calendar-grid weekday-row">{weekdays.map(day => <span key={day}>{day}</span>)}</div>

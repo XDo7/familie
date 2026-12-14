@@ -60,7 +60,7 @@ export function useParentMessages(user, role, open) {
   return { messages, setMessages, error, setError, realtimeError, refreshRef, unread: role ? hasUnreadMessages(messages, role) : false }
 }
 
-export default function Mailbox({ role, mailbox }) {
+export default function Mailbox({ role, mailbox, deleteMode }) {
   const { messages, setMessages, error, setError, realtimeError, refreshRef } = mailbox
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
@@ -123,10 +123,10 @@ export default function Mailbox({ role, mailbox }) {
   }
 
   async function deleteMessage(message) {
-    if (role !== 'pappa' || messageBusy || !window.confirm('Slette meldingen?')) return
+    if (role !== 'pappa' || !deleteMode || messageBusy || !window.confirm('Slette meldingen?')) return
     setMessageBusy(message.id)
     setError('')
-    const { data, error: deleteError } = await supabase.from('parent_messages').delete().eq('id', message.id).eq('sender_role', role).select('id').maybeSingle()
+    const { data, error: deleteError } = await supabase.from('parent_messages').delete().eq('id', message.id).select('id').maybeSingle()
     if (deleteError || !data) setError(`Kunne ikke slette meldingen: ${deleteError?.message || 'Meldingen finnes ikke lenger.'}`)
     else {
       setMessages(rows => rows.filter(row => row.id !== message.id))
@@ -152,8 +152,8 @@ export default function Mailbox({ role, mailbox }) {
             {message.reaction === 'up' && <span className="reaction-badge up" aria-label="Mottakeren svarte tommel opp" role="img"><ThumbsUp size={18} /></span>}
             {message.reaction === 'down' && <span className="reaction-badge down" aria-label="Mottakeren svarte tommel ned" role="img"><ThumbsDown size={18} /></span>}
             <button type="button" className="message-edit-button" aria-label="Rediger melding" disabled={messageBusy !== null || editingId === message.id} onClick={() => { setEditingId(message.id); setEditBody(message.body); setError('') }}><Pencil size={16} /></button>
-            {role === 'pappa' && <button type="button" className="message-delete" aria-label="Slett melding" disabled={messageBusy !== null} onClick={() => deleteMessage(message)}><Trash2 size={16} /></button>}
           </>}
+          {role === 'pappa' && deleteMode && <button type="button" className="message-delete" aria-label="Slett melding" disabled={messageBusy !== null} onClick={() => deleteMessage(message)}><Trash2 size={16} /></button>}
         </div>
       </article>)}
     </div>
