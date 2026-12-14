@@ -11,7 +11,7 @@ import SettingsSection from './components/SettingsSection.jsx'
 import { supabase } from './lib/supabase.js'
 import { parentRole } from './lib/parentMessages.js'
 import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/calendar.js'
-import { baseRotationStatus, generateAnnualSchedule } from './lib/annualSchedule.js'
+import { baseRotationStatus, generateAnnualSchedule, isWithinScheduleWindow } from './lib/annualSchedule.js'
 import { vacationStatuses } from './lib/vacation.js'
 import { activitiesForDate, vacationForDate } from './lib/overlays.js'
 import { upcomingItems } from './lib/upcoming.js'
@@ -96,8 +96,9 @@ function Login({ onClose }) {
 }
 
 function DayCard({ date, day, holiday, vacation, override, effectiveStatus, activities, admin, role, onSave, onRemoveOverride, logistics, onLogisticsSaved, staySummary, packingTarget, selectedIsSwap, isPackingAdmin }) {
+  const scheduleActive = isWithinScheduleWindow(date)
   const [editing, setEditing] = useState(false)
-  const [status, setStatus] = useState(day?.status || 'none')
+  const [status, setStatus] = useState(scheduleActive ? day?.status || 'none' : 'none')
   const [note, setNote] = useState(day?.note || '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -118,12 +119,12 @@ function DayCard({ date, day, holiday, vacation, override, effectiveStatus, acti
     setBusy(false)
   }
   function startEditing() {
-    setStatus(day?.status || 'none')
+    setStatus(scheduleActive ? day?.status || 'none' : 'none')
     setNote(day?.note || '')
     setError('')
     setEditing(true)
   }
-  const currentStatus = vacation ? day?.status || 'none' : effectiveStatus
+  const currentStatus = effectiveStatus
   return <section className="day-card" aria-label="Valgt dag">
     <div className="stay-summary border-b border-[#262626] pb-3 mb-3" data-status={staySummary.status}>
       <p className="eyebrow">HOS HVEM I DAG?</p>
@@ -136,8 +137,8 @@ function DayCard({ date, day, holiday, vacation, override, effectiveStatus, acti
     </div>
     {holiday && <p className="holiday-badge">Helligdag: {holiday}</p>}
     {getSpecialDay(date) && <p className="birthday-badge"><Cake size={14} aria-hidden="true" /> Bursdag</p>}
-    {vacation && <p className={`vacation-badge ${vacation.parent}_ferie`}>Ferie hos {vacation.parent === 'pappa' ? 'Pappa' : 'Mamma'}{vacation.title ? ` · ${vacation.title}` : ''}</p>}
-    {override && <div className="day-override"><p>Dagsbytte: {statusLabels[override.override_status]}{vacation ? ' (overstyres av ferie)' : ''}</p>{isPackingAdmin && <button type="button" className="secondary" disabled={busy} onClick={remove}>Fjern dagsbytte</button>}</div>}
+    {scheduleActive && vacation && <p className={`vacation-badge ${vacation.parent}_ferie`}>Ferie hos {vacation.parent === 'pappa' ? 'Pappa' : 'Mamma'}{vacation.title ? ` · ${vacation.title}` : ''}</p>}
+    {scheduleActive && override && <div className="day-override"><p>Dagsbytte: {statusLabels[override.override_status]}{vacation ? ' (overstyres av ferie)' : ''}</p>{isPackingAdmin && <button type="button" className="secondary" disabled={busy} onClick={remove}>Fjern dagsbytte</button>}</div>}
     {error && !editing && <p className="error" role="alert">{error}</p>}
     {activities.length > 0 && <div className="day-activities"><p className="eyebrow">FRITIDSAKTIVITETER</p>{activities.map(activity => <div className="activity-row" key={activity.id}><strong>{activity.title}</strong>{(activity.time_label || activity.location) && <span>{[activity.time_label, activity.location].filter(Boolean).join(' · ')}</span>}</div>)}</div>}
     <div className="day-note"><p className="eyebrow">NOTAT</p><p className={day?.note ? '' : 'muted'}>{day?.note || 'Ingen notater for denne dagen'}</p></div>
@@ -148,7 +149,7 @@ function DayCard({ date, day, holiday, vacation, override, effectiveStatus, acti
       {error && <p className="error" role="alert">{error}</p>}
       <div className="day-edit-actions"><button className="primary" disabled={busy}>{busy ? 'Lagrer …' : 'Lagre dag'}</button><button type="button" className="secondary" disabled={busy} onClick={() => setEditing(false)}>Avbryt</button></div>
     </form> : <button type="button" className="secondary day-edit-button" onClick={startEditing}>Rediger dag</button>)}
-    {(selectedIsSwap || logistics) && <HandoverLogistics date={date} logistics={logistics} canEdit={Boolean(role)} onSaved={onLogisticsSaved} />}
+    {scheduleActive && (selectedIsSwap || logistics) && <HandoverLogistics date={date} logistics={logistics} canEdit={Boolean(role)} onSaved={onLogisticsSaved} />}
     <PackingChecklist key={packingTarget} targetDate={packingTarget} selectedIsSwap={selectedIsSwap} isAdmin={isPackingAdmin} />
   </section>
 }

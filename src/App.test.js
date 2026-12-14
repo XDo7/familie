@@ -76,7 +76,7 @@ test('birthday marker coexists with vacation, activity and note', async t => {
     assert.equal(tile.querySelector('.note-dot'), null)
     assert.match(tile.getAttribute('aria-label'), /Bursdag/)
     const card = document.querySelector('.day-card')
-    assert.match(card.textContent, /Byttedag/)
+    assert.match(card.textContent, /Pappa ferie/)
     assert.match(card.textContent, /Ferie hos Pappa/)
     assert.match(card.textContent, /Dagsbytte: Mamma \(overstyres av ferie\)/)
     assert.match(card.textContent, /Svømming/)
@@ -243,7 +243,7 @@ test('brand returns every view to local today and clears editing', async t => {
     await act(async () => { root.render(createElement(App)) })
     assert.equal(brand().type, 'button')
     const todaySummary = document.querySelector('.stay-summary').textContent
-    assert.match(todaySummary, /I dag er du hos Mamma/)
+    assert.match(todaySummary, /Ingen aktiv turnus i dag/)
     await click([...document.querySelectorAll('.day-tile')].find(element => element.querySelector('.day-number')?.textContent === '16'))
     assert.equal(document.querySelector('.stay-summary').textContent, todaySummary)
     assert.equal(document.querySelector('.day-card').firstElementChild.className.includes('stay-summary'), true)
@@ -299,5 +299,33 @@ test('today summary updates at local midnight without changing the selected day'
     assert.match(document.querySelector('.day-card h2').textContent, /20\. desember 2026/i)
   } finally {
     await act(async () => { root.unmount() })
+  }
+})
+
+test('dates outside the schedule window show no custody status while retaining date markers', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2028-01-01T12:00:00Z') })
+  rowsByTable = {
+    visitation_days: [{ date: '2028-01-01', status: 'mamma_pappa', note: 'Notat' }],
+    vacations: [{ id: 'v', start_date: '2028-01-01', end_date: '2028-01-01', parent: 'pappa', created_at: '2027-01-01' }],
+    day_overrides: [{ date: '2028-01-01', override_status: 'mamma' }],
+  }
+  const root = createRoot(document.getElementById('root'))
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    const tile = document.querySelector('.selected-day')
+    assert.ok(tile.classList.contains('none'))
+    assert.ok(tile.classList.contains('holiday'))
+    assert.equal(tile.querySelector('.day-label'), null)
+    assert.equal(tile.querySelector('.day-direction'), null)
+    assert.equal(tile.querySelector('.rotation-dot'), null)
+    assert.match(document.querySelector('.day-card .status-badge').textContent, /Ingen registrering/)
+    assert.equal(document.querySelector('.vacation-badge'), null)
+    assert.equal(document.querySelector('.day-override'), null)
+    assert.match(document.querySelector('.day-note').textContent, /Notat/)
+    assert.match(document.querySelector('.day-card .holiday-badge').textContent, /Helligdag/)
+    assert.ok([...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === '22').querySelector('.birthday-icon'))
+  } finally {
+    await act(async () => { root.unmount() })
+    rowsByTable = {}
   }
 })

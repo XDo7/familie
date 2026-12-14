@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { baseRotationStatus, generateAnnualSchedule } from './annualSchedule.js'
+import { baseRotationStatus, generateAnnualSchedule, isWithinScheduleWindow, SCHEDULE_END_DATE, SCHEDULE_START_DATE } from './annualSchedule.js'
 
 const byDate = rows => Object.fromEntries(rows.map(row => [row.date, row]))
 const warning = 'OBS: Samme forelder 2 år på rad i turnus – den andre forelderen har rett til bytte (kl. 12.00 til kl. 12.00 neste dag)'
@@ -17,6 +17,19 @@ test('the six-week cycle starts on Monday and repeats across the year boundary',
     ['2027-01-29', 'mamma_pappa'],
     ['2027-02-01', 'pappa_mamma'],
   ]) assert.equal(baseRotationStatus(date), status, date)
+})
+
+test('the rotation is active only on the inclusive schedule window boundaries', () => {
+  assert.equal(SCHEDULE_START_DATE, '2026-12-18')
+  assert.equal(SCHEDULE_END_DATE, '2027-12-31')
+  assert.equal(isWithinScheduleWindow('2026-12-17'), false)
+  assert.equal(isWithinScheduleWindow('2026-12-18'), true)
+  assert.equal(isWithinScheduleWindow('2027-12-31'), true)
+  assert.equal(isWithinScheduleWindow('2028-01-01'), false)
+  assert.equal(baseRotationStatus('2026-12-17'), 'none')
+  assert.equal(baseRotationStatus('2026-12-18'), 'mamma_pappa')
+  assert.equal(baseRotationStatus('2027-12-31'), 'mamma_pappa')
+  assert.equal(baseRotationStatus('2028-01-01'), 'none')
 })
 
 test('annual schedules contain only the selected calendar year, including leap day', () => {

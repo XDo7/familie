@@ -1,4 +1,4 @@
-import { baseRotationStatus } from './annualSchedule.js'
+import { baseRotationStatus, isWithinScheduleWindow, SCHEDULE_START_DATE } from './annualSchedule.js'
 import { resolveDayStatus } from '../utils/swapOverrides.js'
 
 const DAY = 86400000
@@ -14,12 +14,16 @@ const dateFormat = new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'lo
 export function getTodayStaySummary({ today, visitationDays, vacations, dayOverrides = {}, rotationFallback = baseRotationStatus }) {
   const statusForDate = date => resolveDayStatus(date, { visitationDays, vacations, dayOverrides, rotationFallback })
   const status = statusForDate(today)
-  const text = swapText[status] || `I dag er du hos ${status.startsWith('pappa') ? 'Pappa' : 'Mamma'}${status.endsWith('_ferie') ? ' (ferie)' : ''}`
+  const text = status === 'none' ? 'Ingen aktiv turnus i dag'
+    : swapText[status] || `I dag er du hos ${status.startsWith('pappa') ? 'Pappa' : 'Mamma'}${status.endsWith('_ferie') ? ' (ferie)' : ''}`
   const start = Date.parse(`${today}T00:00:00Z`)
+  const untilScheduleStart = Math.max(0, (Date.parse(`${SCHEDULE_START_DATE}T00:00:00Z`) - start) / DAY)
+  const maxCount = Math.max(180, untilScheduleStart)
 
-  for (let count = 1; count <= 180; count++) {
+  for (let count = 1; count <= maxCount; count++) {
     const date = new Date(start + count * DAY)
     const key = date.toISOString().slice(0, 10)
+    if (!isWithinScheduleWindow(key)) continue
     const vacationStart = vacations.some(vacation => vacation.start_date === key)
     const swap = Boolean(swapText[statusForDate(key)])
     if (!vacationStart && !swap) continue
