@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pencil, Send, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
-import { hasUnreadMessages } from '../lib/parentMessages.js'
+import { hasUnreadMessages, markIncomingMessagesRead } from '../lib/parentMessages.js'
 
 const dateFormat = new Intl.DateTimeFormat('nb-NO', { day: '2-digit', month: '2-digit' })
 const timeFormat = new Intl.DateTimeFormat('nb-NO', { hour: '2-digit', minute: '2-digit' })
@@ -11,6 +11,7 @@ export function useParentMessages(user, role, open) {
   const [error, setError] = useState('')
   const [realtimeError, setRealtimeError] = useState('')
   const refreshRef = useRef(() => {})
+  const pendingReadUpdates = useRef(new Set())
   const otherRole = role === 'pappa' ? 'mamma' : 'pappa'
   const readColumn = role === 'pappa' ? 'read_by_pappa' : 'read_by_mamma'
 
@@ -24,12 +25,19 @@ export function useParentMessages(user, role, open) {
     let active = true
     let version = 0
     let timer
+    if (open) setMessages(rows => markIncomingMessagesRead(rows, role))
     async function refresh() {
       const current = ++version
       if (open) {
-        const { error: readError } = await supabase.from('parent_messages').update({ [readColumn]: true }).eq('sender_role', otherRole).eq(readColumn, false)
+        const update = Promise.resolve(supabase.from('parent_messages').update({ [readColumn]: true }).eq('sender_role', otherRole).eq(readColumn, false))
+        pendingReadUpdates.current.add(update)
+        const { error: readError } = await update
+        pendingReadUpdates.current.delete(update)
         if (!active || current !== version) return
         if (readError) { setError(`Kunne ikke markere meldinger som lest: ${readError.message}`); return }
+      } else {
+        await Promise.all(pendingReadUpdates.current)
+        if (!active || current !== version) return
       }
       const rows = []
       for (let offset = 0; ; offset += 500) {
@@ -39,14 +47,23 @@ export function useParentMessages(user, role, open) {
         rows.push(...data)
         if (data.length < 500) break
       }
-      setMessages(rows)
+      setMessages(open ? markIncomingMessagesRead(rows, role) : rows)
       setError('')
     }
     refreshRef.current = refresh
     const channel = supabase.channel(`parent-messages-${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'parent_messages' }, () => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'parent_messages' }, payload => {
+        if (!active) return
         clearTimeout(timer)
-        timer = setTimeout(refresh, 150)
+        if (open && payload.eventType === 'INSERT' && payload.new.sender_role === otherRole) {
+          setMessages(rows => markIncomingMessagesRead(
+            rows.some(row => row.id === payload.new.id) ? rows : [...rows, payload.new].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
+            role,
+          ))
+          refresh()
+        } else {
+          timer = setTimeout(refresh, 150)
+        }
       })
       .subscribe(status => {
         if (!active) return
@@ -57,7 +74,7 @@ export function useParentMessages(user, role, open) {
     return () => { active = false; version++; clearTimeout(timer); refreshRef.current = () => {}; supabase.removeChannel(channel) }
   }, [user?.id, role, open, otherRole, readColumn])
 
-  return { messages, setMessages, error, setError, realtimeError, refreshRef, unread: role ? hasUnreadMessages(messages, role) : false }
+  return { messages, setMessages, error, setError, realtimeError, refreshRef, unread: hasUnreadMessages(messages, role, open) }
 }
 
 export default function Mailbox({ role, mailbox, deleteMode }) {
