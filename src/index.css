@@ -24,7 +24,7 @@ h1,h2,h3,p{margin-top:0}
 .icon-button{width:40px;height:40px;border-radius:50%;border:1px solid #292929;background:#1a1a1a;color:#eee;display:grid;place-items:center;flex:none}
 .icon-button:hover,.secondary:hover{background:#292929}
 .calendar-card,details{background:#141414;border:1px solid #262626;border-radius:22px}
-.calendar-card{padding:24px}
+.calendar-card{padding:24px;margin-top:14px}
 .month-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px}.month-nav h2{font:600 19px Outfit,sans-serif;text-transform:capitalize;margin:0}
 .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .weekday-row{margin-bottom:10px}.weekday-row span{text-align:center;color:#777e77;font-size:10px;letter-spacing:.09em;font-weight:700}
