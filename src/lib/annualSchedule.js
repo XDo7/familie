@@ -53,6 +53,10 @@ function cycleIndex(time) {
   return ((days % 42) + 42) % 42
 }
 
+export function baseRotationStatus(date) {
+  return pattern[cycleIndex(Date.parse(`${date}T00:00:00Z`))]
+}
+
 function parentAtNoon(time) {
   const status = pattern[cycleIndex(time)]
   return status === 'pappa' || status === 'mamma_pappa' ? 'pappa' : 'mamma'
