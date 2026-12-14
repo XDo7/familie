@@ -3,6 +3,7 @@ import { Cake, ChevronDown, ChevronLeft, ChevronRight, Lock, Mail, Settings, X }
 import AppLogo from './components/AppLogo.jsx'
 import BackupSettings from './components/BackupSettings.jsx'
 import Mailbox, { useParentMessages } from './components/Mailbox.jsx'
+import HandoverLogistics from './components/HandoverLogistics.jsx'
 import PackingChecklist from './components/PackingChecklist.jsx'
 import PushToggle, { usePushNotifications } from './components/PushToggle.jsx'
 import { ActivitySettings, VacationSettings } from './components/OverlaySettings.jsx'
@@ -18,12 +19,13 @@ import { getTodayStaySummary } from './lib/staySummary.js'
 import { norwegianHolidays } from './utils/norwegianHolidays.js'
 import { getSpecialDay } from './utils/specialDays.js'
 import { getChecklistTargetDate, isPackingSwapDate } from './utils/packing.js'
+import { resolveBaseStatus, resolveDayStatus } from './utils/swapOverrides.js'
 
-const labels = { none: 'Ingen', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'P → M', mamma_pappa: 'M → P', pappa_ferie: 'Pappa ferie', mamma_ferie: 'Mamma ferie' }
-const statusLabels = { none: 'Ingen registrering', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'Byttedag (Pappa → Mamma)', mamma_pappa: 'Byttedag (Mamma → Pappa)', pappa_ferie: 'Pappa ferie', mamma_ferie: 'Mamma ferie' }
+const labels = { none: 'Ingen', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'P → M', mamma_pappa: 'M → P', dad_to_mom: 'P → M', mom_to_dad: 'M → P', pappa_ferie: 'Pappa ferie', mamma_ferie: 'Mamma ferie' }
+const statusLabels = { none: 'Ingen registrering', pappa: 'Pappa', mamma: 'Mamma', pappa_mamma: 'Byttedag (Pappa → Mamma)', mamma_pappa: 'Byttedag (Mamma → Pappa)', dad_to_mom: 'Byttedag (Pappa → Mamma)', mom_to_dad: 'Byttedag (Mamma → Pappa)', pappa_ferie: 'Pappa ferie', mamma_ferie: 'Mamma ferie' }
 const choices = ['pappa', 'mamma', 'pappa_mamma', 'mamma_pappa', 'none']
 const dayChoices = ['pappa', 'mamma', 'pappa_mamma', 'mamma_pappa', 'none']
-const isSwapStatus = status => status === 'pappa_mamma' || status === 'mamma_pappa'
+const isSwapStatus = status => ['pappa_mamma', 'mamma_pappa', 'dad_to_mom', 'mom_to_dad'].includes(status)
 const familyPin = import.meta.env.VITE_FAMILY_PIN || '1234'
 const adminEmail = import.meta.env.VITE_ADMIN_EMAIL?.trim() || 'pappa@visitation.local'
 const mammaEmail = import.meta.env.VITE_MAMMA_EMAIL?.trim() || 'mamma@visitation.local'
@@ -93,7 +95,7 @@ function Login({ onClose }) {
   </Modal>
 }
 
-function DayCard({ date, day, holiday, vacation, activities, admin, onSave, staySummary, packingTarget, selectedIsSwap, isPackingAdmin }) {
+function DayCard({ date, day, holiday, vacation, override, effectiveStatus, activities, admin, role, onSave, onRemoveOverride, logistics, onLogisticsSaved, staySummary, packingTarget, selectedIsSwap, isPackingAdmin }) {
   const [editing, setEditing] = useState(false)
   const [status, setStatus] = useState(day?.status || 'none')
   const [note, setNote] = useState(day?.note || '')
@@ -107,13 +109,21 @@ function DayCard({ date, day, holiday, vacation, activities, admin, onSave, stay
     if (message) setError(message)
     else setEditing(false)
   }
+  async function remove() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    const message = await onRemoveOverride(date)
+    if (message) setError(message)
+    setBusy(false)
+  }
   function startEditing() {
     setStatus(day?.status || 'none')
     setNote(day?.note || '')
     setError('')
     setEditing(true)
   }
-  const currentStatus = day?.status || 'none'
+  const currentStatus = vacation ? day?.status || 'none' : effectiveStatus
   return <section className="day-card" aria-label="Valgt dag">
     <div className="stay-summary border-b border-[#262626] pb-3 mb-3" data-status={staySummary.status}>
       <p className="eyebrow">HOS HVEM I DAG?</p>
@@ -127,6 +137,8 @@ function DayCard({ date, day, holiday, vacation, activities, admin, onSave, stay
     {holiday && <p className="holiday-badge">Helligdag: {holiday}</p>}
     {getSpecialDay(date) && <p className="birthday-badge"><Cake size={14} aria-hidden="true" /> Bursdag</p>}
     {vacation && <p className={`vacation-badge ${vacation.parent}_ferie`}>Ferie hos {vacation.parent === 'pappa' ? 'Pappa' : 'Mamma'}{vacation.title ? ` · ${vacation.title}` : ''}</p>}
+    {override && <div className="day-override"><p>Dagsbytte: {statusLabels[override.override_status]}{vacation ? ' (overstyres av ferie)' : ''}</p>{isPackingAdmin && <button type="button" className="secondary" disabled={busy} onClick={remove}>Fjern dagsbytte</button>}</div>}
+    {error && !editing && <p className="error" role="alert">{error}</p>}
     {activities.length > 0 && <div className="day-activities"><p className="eyebrow">FRITIDSAKTIVITETER</p>{activities.map(activity => <div className="activity-row" key={activity.id}><strong>{activity.title}</strong>{(activity.time_label || activity.location) && <span>{[activity.time_label, activity.location].filter(Boolean).join(' · ')}</span>}</div>)}</div>}
     <div className="day-note"><p className="eyebrow">NOTAT</p><p className={day?.note ? '' : 'muted'}>{day?.note || 'Ingen notater for denne dagen'}</p></div>
     {admin && (editing ? <form onSubmit={save} className="form-stack day-edit">
@@ -136,6 +148,7 @@ function DayCard({ date, day, holiday, vacation, activities, admin, onSave, stay
       {error && <p className="error" role="alert">{error}</p>}
       <div className="day-edit-actions"><button className="primary" disabled={busy}>{busy ? 'Lagrer …' : 'Lagre dag'}</button><button type="button" className="secondary" disabled={busy} onClick={() => setEditing(false)}>Avbryt</button></div>
     </form> : <button type="button" className="secondary day-edit-button" onClick={startEditing}>Rediger dag</button>)}
+    {(selectedIsSwap || logistics) && <HandoverLogistics date={date} logistics={logistics} canEdit={Boolean(role)} onSaved={onLogisticsSaved} />}
     <PackingChecklist key={packingTarget} targetDate={packingTarget} selectedIsSwap={selectedIsSwap} isAdmin={isPackingAdmin} />
   </section>
 }
@@ -304,6 +317,8 @@ export default function App() {
   const [days, setDays] = useState({})
   const [vacations, setVacations] = useState([])
   const [activities, setActivities] = useState([])
+  const [dayOverrides, setDayOverrides] = useState({})
+  const [logistics, setLogistics] = useState({})
   const [modal, setModal] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [messagesOpen, setMessagesOpen] = useState(false)
@@ -371,13 +386,16 @@ export default function App() {
       }
     }
     try {
-      const [rows, vacationRows, activityRows] = await Promise.all([
+      const [rows, vacationRows, activityRows, overrideRows, logisticsRows] = await Promise.all([
         loadRows('visitation_days', 'date'), loadRows('vacations', 'id'), loadRows('activities', 'id'),
+        loadRows('day_overrides', 'date'), loadRows('handover_logistics', 'swap_date'),
       ])
       if (version !== refreshVersion.current) return
       setDays(Object.fromEntries(rows.map(day => [day.date, day])))
       setVacations(vacationRows.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)))
       setActivities(activityRows.sort((a, b) => a.title.localeCompare(b.title, 'nb') || a.id.localeCompare(b.id)))
+      setDayOverrides(Object.fromEntries(overrideRows.map(row => [row.date, row])))
+      setLogistics(Object.fromEntries(logisticsRows.map(row => [row.swap_date, row])))
       setError('')
     } catch (loadError) {
       if (version === refreshVersion.current) setError(`Kunne ikke hente kalenderen: ${loadError.message}`)
@@ -407,6 +425,8 @@ export default function App() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'visitation_days' }, changed)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'vacations' }, changed)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'activities' }, changed)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'day_overrides' }, changed)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'handover_logistics' }, changed)
       .subscribe(status => {
       if (status === 'SUBSCRIBED') refresh()
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setError('Sanntidsoppdatering er utilgjengelig. Last siden på nytt.')
@@ -416,14 +436,22 @@ export default function App() {
   }, [unlocked, refresh])
   const tiles = useMemo(() => monthDays(month), [month])
   const holidays = useMemo(() => norwegianHolidays(month.getFullYear()), [month])
-  const staySummary = getTodayStaySummary({ today, visitationDays: days, vacations })
-  const upcoming = upcomingItems(days, vacations, activities, today)
+  const staySummary = getTodayStaySummary({ today, visitationDays: days, vacations, dayOverrides })
+  const upcoming = upcomingItems(days, vacations, activities, today, dayOverrides)
   async function saveDay(date, status, note) {
     if (!supabase || !admin) return 'Du må være logget inn for å redigere.'
     const trimmed = note.trim()
     const query = status === 'none' && !trimmed ? supabase.from('visitation_days').delete().eq('date', date) : supabase.from('visitation_days').upsert({ date, status, note: trimmed || null, updated_at: new Date().toISOString() })
     const { error: saveError } = await query
     if (saveError) return `Kunne ikke lagre dagen: ${saveError.message}`
+    await refresh()
+    return null
+  }
+  async function removeOverride(date) {
+    if (!supabase || user?.email?.toLowerCase() !== 'xdoseven@gmail.com') return 'Bare Pappa kan fjerne dagsbytter.'
+    const { data, error: deleteError } = await supabase.from('day_overrides').delete().eq('date', date).select('date').maybeSingle()
+    if (deleteError || !data) return `Kunne ikke fjerne dagsbyttet: ${deleteError?.message || 'Dagsbyttet finnes ikke lenger.'}`
+    setDayOverrides(rows => { const next = { ...rows }; delete next[date]; return next })
     await refresh()
     return null
   }
@@ -477,23 +505,24 @@ export default function App() {
     {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
     {error && <div className="notice" role="alert">{error}</div>}
     {messagesOpen && role && push.error && <div className="notice" role="alert">{push.error}</div>}
-    {messagesOpen && role ? <Mailbox key={`${user.id}-${role}`} role={role} mailbox={mailbox} deleteMode={admin && deleteMode} /> : settingsOpen && admin ? <SettingsPage admin={admin} email={session.user.email} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} /> : <>
+    {messagesOpen && role ? <Mailbox key={`${user.id}-${role}`} role={role} mailbox={mailbox} deleteMode={admin && deleteMode} onSwapResponded={refresh} /> : settingsOpen && admin ? <SettingsPage admin={admin} email={session.user.email} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} /> : <>
     <section className="calendar-card" aria-label="Kalender">
       <div className="month-nav"><button className="icon-button" aria-label="Forrige måned" onClick={() => changeMonth(-1)}><ChevronLeft size={20} /></button><h2>{monthFormat.format(month)}</h2><button className="icon-button" aria-label="Neste måned" onClick={() => changeMonth(1)}><ChevronRight size={20} /></button></div>
       <div className="calendar-grid weekday-row">{weekdays.map(day => <span key={day}>{day}</span>)}</div>
       <div className="calendar-grid">{tiles.map((date, index) => {
         if (!date) return <div key={`empty-${index}`} />
         const key = dateKey(date); const day = days[key]; const vacation = vacationForDate(vacations, key); const dayActivities = activitiesForDate(activities, key)
-        const status = vacation ? `${vacation.parent}_ferie` : day?.status || 'none'; const isSwap = isSwapStatus(status); const isVacation = vacationStatuses.includes(status); const holiday = holidays.get(key); const specialDay = getSpecialDay(key)
-        const base = isVacation ? (vacationStatuses.includes(day?.status) ? baseRotationStatus(key) : day?.status) : null
-        const baseColor = base === 'mamma' ? 'mamma' : base === 'pappa' || isSwapStatus(base) ? 'pappa' : null
-        return <button key={key} className={`day-tile ${status} ${holiday ? 'holiday' : ''} ${key === today ? 'today' : ''} ${key === selectedDate ? 'selected-day' : ''}`} onClick={() => setSelectedDate(key)} aria-pressed={key === selectedDate} aria-label={`${dateFormat.format(date)}, ${isSwap ? `byttedag ${labels[status]}` : labels[status]}${specialDay ? `, ${specialDay.label}` : ''}${holiday ? `, helligdag: ${holiday}` : ''}${isVacation && baseColor ? `, grunnplan: ${statusLabels[base]}` : ''}${day?.note ? ', har notat' : ''}${dayActivities.length ? `, ${dayActivities.length} ${dayActivities.length === 1 ? 'aktivitet' : 'aktiviteter'}` : ''}`}><span className="day-number">{date.getDate()}</span>{specialDay && <Cake className="birthday-icon" aria-hidden="true" />}{status !== 'none' && <span className="day-label">{isSwap ? 'Byttedag' : isVacation ? 'Ferie' : labels[status]}</span>}{isSwap && <span className="day-direction">{labels[status]}</span>}{isVacation && baseColor && <span className={`rotation-dot ${baseColor}`} />}{dayActivities.length > 0 && <span className="activity-dot" />}</button>
+        const status = resolveDayStatus(key, { vacations, dayOverrides, visitationDays: days }); const isSwap = isSwapStatus(status); const isVacation = vacationStatuses.includes(status); const holiday = holidays.get(key); const specialDay = getSpecialDay(key)
+        const activeOverride = !vacation && dayOverrides[key]
+        const base = activeOverride ? resolveBaseStatus(key, days) : isVacation ? (vacationStatuses.includes(day?.status) ? baseRotationStatus(key) : day?.status) : null
+        const baseColor = base === 'mamma' || base === 'mamma_ferie' ? 'mamma' : base === 'pappa' || base === 'pappa_ferie' || isSwapStatus(base) ? 'pappa' : null
+        return <button key={key} className={`day-tile ${status} ${holiday ? 'holiday' : ''} ${key === today ? 'today' : ''} ${key === selectedDate ? 'selected-day' : ''}`} onClick={() => setSelectedDate(key)} aria-pressed={key === selectedDate} aria-label={`${dateFormat.format(date)}, ${isSwap ? `byttedag ${labels[status]}` : labels[status]}${specialDay ? `, ${specialDay.label}` : ''}${holiday ? `, helligdag: ${holiday}` : ''}${baseColor ? `, grunnplan: ${statusLabels[base]}` : ''}${day?.note ? ', har notat' : ''}${dayActivities.length ? `, ${dayActivities.length} ${dayActivities.length === 1 ? 'aktivitet' : 'aktiviteter'}` : ''}`}><span className="day-number">{date.getDate()}</span>{specialDay && <Cake className="birthday-icon" aria-hidden="true" />}{status !== 'none' && <span className="day-label">{isSwap ? 'Byttedag' : isVacation ? 'Ferie' : labels[status]}</span>}{isSwap && <span className="day-direction">{labels[status]}</span>}{baseColor && <span className={`rotation-dot ${baseColor}`} />}{dayActivities.length > 0 && <span className="activity-dot" />}</button>
       })}</div>
       <div className="legend"><span><i className="dot pappa" />Pappa</span><span><i className="dot mamma" />Mamma</span><span><i className="dot pappa_mamma" />Byttedag</span><span><i className="dot pappa_ferie" />Ferie (Pappa)</span><span><i className="dot mamma_ferie" />Ferie (Mamma)</span></div>
-      <p className="hint rotation-hint">Prikken på feriedager viser lagret grunnplan: grønn for Pappa/byttedag, gul for Mamma. Turkis prikk viser aktivitet. Rød kant viser helligdag.</p>
+      <p className="hint rotation-hint">Prikken på ferie- og byttedager med dagsbytte viser grunnplan: grønn for Pappa/byttedag, gul for Mamma. Turkis prikk viser aktivitet. Rød kant viser helligdag.</p>
       {loading && <p className="hint">Henter kalender …</p>}
     </section>
-    <DayCard key={`${selectedDate}-${admin}-${dayCardVersion}`} date={selectedDate} day={days[selectedDate]} holiday={holidays.get(selectedDate)} vacation={vacationForDate(vacations, selectedDate)} activities={activitiesForDate(activities, selectedDate)} admin={admin} onSave={saveDay} staySummary={staySummary} packingTarget={getChecklistTargetDate({ selectedDate, today, visitationDays: days, vacations })} selectedIsSwap={isPackingSwapDate(selectedDate, days, undefined, vacations)} isPackingAdmin={admin && user?.email?.toLowerCase() === 'xdoseven@gmail.com'} />
+    <DayCard key={`${selectedDate}-${role}-${dayCardVersion}`} date={selectedDate} day={days[selectedDate]} holiday={holidays.get(selectedDate)} vacation={vacationForDate(vacations, selectedDate)} override={dayOverrides[selectedDate]} effectiveStatus={resolveDayStatus(selectedDate, { vacations, dayOverrides, visitationDays: days })} activities={activitiesForDate(activities, selectedDate)} admin={admin} role={role} onSave={saveDay} onRemoveOverride={removeOverride} logistics={logistics[selectedDate]} onLogisticsSaved={row => setLogistics(rows => ({ ...rows, [row.swap_date]: row }))} staySummary={staySummary} packingTarget={getChecklistTargetDate({ selectedDate, today, visitationDays: days, vacations, dayOverrides })} selectedIsSwap={isPackingSwapDate(selectedDate, days, undefined, vacations, dayOverrides)} isPackingAdmin={admin && user?.email?.toLowerCase() === 'xdoseven@gmail.com'} />
     <div className="accordions"><details><summary><span><strong>Kommende byttedager, ferier &amp; notater</strong><small>Det som skjer fremover</small></span><ChevronDown size={20} /></summary><div className="details-content">{upcoming.length ? upcoming.map(item => <div className="upcoming" key={item.key}>
       <strong>{item.vacation ? <>{shortDateFormat.format(parseDate(item.vacation.start_date))}{item.vacation.start_date !== item.vacation.end_date && <> – {shortDateFormat.format(parseDate(item.vacation.end_date))}</>}</> : dateFormat.format(parseDate(item.date))}</strong>
       <span className={`upcoming-badge ${item.type === 'birthday' ? 'birthday-badge' : ''}`}>{item.type === 'birthday' && <Cake size={14} aria-hidden="true" />}{item.badge}</span>

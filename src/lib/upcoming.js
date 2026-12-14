@@ -21,7 +21,7 @@ function holidayName(date) {
   return { '12-24': 'Julaften', '12-31': 'Nyttårsaften', '04-01': 'Frist for sommerferie' }[suffix]
 }
 
-export function upcomingItems(days, vacations, activities, today) {
+export function upcomingItems(days, vacations, activities, today, dayOverrides = {}) {
   const limit = `${Number(today.slice(0, 4)) + 1}-12-31`
   const inRange = date => date >= today && date <= limit
   const dates = new Set(Object.keys(days).filter(inRange))
@@ -39,7 +39,7 @@ export function upcomingItems(days, vacations, activities, today) {
     const day = days[date]
     const note = day?.note?.trim() || ''
     const holiday = holidayName(date)
-    const swap = swapLabels[day?.status]
+    const swap = dayOverrides[date] ? null : swapLabels[day?.status]
     const generic = isGenericScheduleNote(note)
     const special = swap && specialSwap.test(note) && !conditionalWeekend.test(note)
     if (!holiday && !special && (!note || generic)) return []

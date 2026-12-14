@@ -80,3 +80,11 @@ test('a swap covered by an ongoing vacation is not presented as a handover', () 
   } })
   assert.equal(result.next, 'Neste bytte: mandag (om 4 dager)')
 })
+
+test('day overrides change today and suppress underlying upcoming swaps', () => {
+  const visitationDays = { '2026-12-17': { status: 'pappa' }, '2026-12-19': { status: 'pappa_mamma' }, '2026-12-21': { status: 'mamma_pappa' } }
+  const dayOverrides = { '2026-12-17': { override_status: 'mamma' }, '2026-12-19': { override_status: 'pappa' } }
+  const result = summary({ visitationDays, dayOverrides })
+  assert.equal(result.text, 'I dag er du hos Mamma')
+  assert.equal(result.next, 'Neste bytte: mandag (om 4 dager)')
+})
