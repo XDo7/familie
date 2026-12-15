@@ -77,21 +77,58 @@ test('birthday marker coexists with vacation, activity and note', async t => {
     assert.equal(tile.querySelector('svg.lucide-cake'), null)
     assert.ok(tile.querySelector('.activity-dot'))
     assert.equal(tile.querySelector('.note-dot'), null)
-    assert.match(tile.getAttribute('aria-label'), /Bursdag/)
+    assert.match(tile.getAttribute('aria-label'), /Jason har bursdag/)
     const card = document.querySelector('.day-card')
     assert.match(card.textContent, /Pappa ferie/)
     assert.match(card.textContent, /Ferie hos Pappa/)
     assert.match(card.textContent, /Dagsbytte: Mamma \(overstyres av ferie\)/)
     assert.match(card.textContent, /Svømming/)
     assert.match(card.textContent, /Ta med gave/)
-    assert.match(card.querySelector('.birthday-badge').textContent, /Bursdag/)
+    assert.equal(card.querySelector('.birthday-badge').textContent, 'Jason har bursdag')
     assert.ok(card.querySelector('.birthday-badge svg.lucide-cake'))
     const birthday = [...document.querySelectorAll('.upcoming')].find(item => item.querySelector('.birthday-badge'))
     assert.match(birthday.textContent, /22\. januar 2027/)
+    assert.match(birthday.textContent, /Jason har bursdag/)
     assert.ok(birthday.querySelector('.birthday-badge svg'))
     await act(async () => { [...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === '21').click() })
     assert.equal(document.querySelector('.selected-day').classList.contains('birthday-tile'), false)
     assert.equal(document.querySelector('.day-card .birthday-badge'), null)
+  } finally {
+    await act(async () => { root.unmount() })
+    rowsByTable = {}
+  }
+})
+
+test('all birthday tiles and day cards retain saved notes', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-01T12:00:00Z') })
+  rowsByTable = {
+    visitation_days: [
+      { date: '2027-01-22', status: 'mamma', note: 'Jason-notat' },
+      { date: '2027-03-06', status: 'pappa', note: 'Pappa-notat' },
+      { date: '2027-09-13', status: 'mamma_pappa', note: 'Mamma-notat' },
+    ],
+  }
+  const root = createRoot(document.getElementById('root'))
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    for (const [months, day, label, note] of [
+      [0, '22', 'Jason har bursdag', 'Jason-notat'],
+      [2, '6', 'Pappa har bursdag', 'Pappa-notat'],
+      [6, '13', 'Mamma har bursdag', 'Mamma-notat'],
+    ]) {
+      for (let i = 0; i < months; i++) {
+        await act(async () => { document.querySelector('[aria-label="Neste måned"]').click() })
+      }
+      const tile = [...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === day)
+      assert.ok(tile.classList.contains('birthday-tile'))
+      assert.equal(tile.querySelector('svg'), null)
+      assert.match(tile.getAttribute('aria-label'), new RegExp(label))
+      await act(async () => { tile.click() })
+      const card = document.querySelector('.day-card')
+      assert.equal(card.querySelector('.birthday-badge').textContent, label)
+      assert.equal(card.querySelector('.day-note p:last-child').textContent, note)
+      assert.ok([...document.querySelectorAll('.upcoming .birthday-badge')].some(badge => badge.textContent === label))
+    }
   } finally {
     await act(async () => { root.unmount() })
     rowsByTable = {}

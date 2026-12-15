@@ -126,6 +126,7 @@ function DayCard({ date, day, holiday, vacation, override, effectiveStatus, acti
     setEditing(true)
   }
   const currentStatus = effectiveStatus
+  const specialDay = getSpecialDay(date)
   return <section className="day-card" aria-label="Valgt dag">
     <div className="stay-summary border-b border-[#262626] pb-3 mb-3" data-status={staySummary.status}>
       <div className="stay-summary-current"><i className={`dot ${staySummary.status}`} /><strong>{staySummary.text}</strong></div>
@@ -139,7 +140,7 @@ function DayCard({ date, day, holiday, vacation, override, effectiveStatus, acti
     <div className="day-badges">
       <span className={`status-badge ${currentStatus}`}>{statusLabels[currentStatus]}</span>
     {holiday && <p className="holiday-badge">Helligdag: {holiday}</p>}
-    {getSpecialDay(date) && <p className="birthday-badge"><Cake size={14} aria-hidden="true" /> Bursdag</p>}
+    {specialDay?.type === 'birthday' && <p className="birthday-badge"><Cake size={14} aria-hidden="true" />{specialDay.label}</p>}
     {vacation && <p className={`vacation-badge ${vacation.parent}_ferie`}>Ferie hos {vacation.parent === 'pappa' ? 'Pappa' : 'Mamma'}{vacation.title ? ` · ${vacation.title}` : ''}</p>}
     </div>
     {override && <div className="day-override"><p>Dagsbytte: {statusLabels[override.override_status]}{vacation ? ' (overstyres av ferie)' : ''}</p>{isPackingAdmin && <button type="button" className="secondary" disabled={busy} onClick={remove}>Fjern dagsbytte</button>}</div>}

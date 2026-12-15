@@ -1,7 +1,12 @@
-export const birthdaySuffix = '01-22'
+const birthdays = {
+  '01-22': { person: 'jason', label: 'Jason har bursdag' },
+  '03-06': { person: 'pappa', label: 'Pappa har bursdag' },
+  '09-13': { person: 'mamma', label: 'Mamma har bursdag' },
+}
+
+export const birthdaySuffixes = Object.keys(birthdays)
 
 export function getSpecialDay(dateStr) {
-  return dateStr.slice(5) === birthdaySuffix
-    ? { type: 'birthday', label: 'Bursdag', date: dateStr }
-    : null
+  const birthday = birthdays[dateStr.slice(5)]
+  return birthday ? { type: 'birthday', ...birthday, date: dateStr } : null
 }

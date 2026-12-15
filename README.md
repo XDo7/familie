@@ -74,9 +74,9 @@ I Innstillinger kan administrator legge til, redigere, flytte og slette ferier f
 
 Administrator kan også legge til, redigere og slette ukentlige eller enkeltstående fritidsaktiviteter. Ukentlige aktiviteter kan begrenses med en valgfri inkluderende datoperiode. En turkis prikk markerer aktiviteter i kalenderen, med detaljer i dagskortet. Ferier og aktiviteter synkroniseres via Supabase Realtime.
 
-Bursdagen 22. januar markeres hvert år i kalenderen og dagskortet uten å endre dagvalg, ferier eller helligdager.
+Bursdagene til Jason 22. januar, Pappa 6. mars og Mamma 13. september markeres hvert år i kalenderen og dagskortet uten å endre dagvalg, notater, ferier eller helligdager.
 
-Listen over kommende hendelser viser alle oppføringer fra i dag til og med 31. desember neste år: ferieperioder, enkeltaktiviteter, bursdagen 22. januar, julaften, nyttårsaften, sommerferiefristen og spesielle byttedager eller egendefinerte notater. Vanlige turnusnotater og ukentlige aktiviteter vises ikke i listen.
+Listen over kommende hendelser viser alle oppføringer fra i dag til og med 31. desember neste år: ferieperioder, enkeltaktiviteter, de tre bursdagene, julaften, nyttårsaften, sommerferiefristen og spesielle byttedager eller egendefinerte notater. Vanlige turnusnotater og ukentlige aktiviteter vises ikke i listen.
 
 I Innstillinger kan administrator også generere eller fjerne en fast årsplan for hvert år fra 2026 til 2031. Planen starter 18. desember 2026 og følger en seksukers turnus forankret 21. desember 2026, uavhengig av hvilke andre år som er generert. Årsgenerering erstatter både dagvalg og notater i den genererte perioden; fjerning sletter alle dager og notater i det valgte kalenderåret. Eksisterende data bekreftes før overskriving eller sletting.
 

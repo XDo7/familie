@@ -1,4 +1,4 @@
-import { birthdaySuffix, getSpecialDay } from '../utils/specialDays.js'
+import { birthdaySuffixes, getSpecialDay } from '../utils/specialDays.js'
 import { isWithinScheduleWindow, SCHEDULE_END_DATE, SCHEDULE_START_DATE } from './annualSchedule.js'
 
 const swapLabels = { mamma_pappa: 'Byttedag M → P', pappa_mamma: 'Byttedag P → M' }
@@ -28,8 +28,10 @@ export function upcomingItems(days, vacations, activities, today, dayOverrides =
   const dates = new Set(Object.keys(days).filter(inRange))
   const birthdayItems = []
   for (let year = Number(today.slice(0, 4)); year <= Number(limit.slice(0, 4)); year++) {
-    const birthday = getSpecialDay(`${year}-${birthdaySuffix}`)
-    if (inRange(birthday.date)) birthdayItems.push({ ...birthday, key: `birthday-${birthday.date}`, badge: birthday.label })
+    for (const suffix of birthdaySuffixes) {
+      const birthday = getSpecialDay(`${year}-${suffix}`)
+      if (inRange(birthday.date)) birthdayItems.push({ ...birthday, key: `birthday-${birthday.date}`, badge: birthday.label })
+    }
     for (const suffix of ['04-01', '12-24', '12-31']) {
       const date = `${year}-${suffix}`
       if (inRange(date)) dates.add(date)
