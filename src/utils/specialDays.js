@@ -1,6 +1,7 @@
 const birthdays = {
   '01-22': { person: 'jason', label: 'Jason har bursdag' },
   '03-06': { person: 'pappa', label: 'Pappa har bursdag' },
+  '05-19': { person: 'storebror', label: 'Storebror har bursdag' },
   '09-13': { person: 'mamma', label: 'Mamma har bursdag' },
 }
 

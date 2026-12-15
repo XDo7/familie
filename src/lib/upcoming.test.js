@@ -63,22 +63,22 @@ test('keeps custom weekend notes, special swaps and special dates without stored
   assert.deepEqual(items.map(item => [item.date, item.badge]), [
     ['2027-01-02', 'Notat'], ['2027-01-04', 'Byttedag P → M'], ['2027-01-05', 'Byttedag M → P'],
     ['2027-01-22', 'Jason har bursdag'], ['2027-03-06', 'Pappa har bursdag'],
-    ['2027-04-01', 'Høytid'], ['2027-09-13', 'Mamma har bursdag'], ['2027-12-24', 'Høytid'], ['2027-12-31', 'Høytid'],
+    ['2027-04-01', 'Høytid'], ['2027-05-19', 'Storebror har bursdag'], ['2027-09-13', 'Mamma har bursdag'], ['2027-12-24', 'Høytid'], ['2027-12-31', 'Høytid'],
     ['2028-01-22', 'Jason har bursdag'], ['2028-03-06', 'Pappa har bursdag'],
-    ['2028-04-01', 'Høytid'], ['2028-09-13', 'Mamma har bursdag'], ['2028-12-24', 'Høytid'], ['2028-12-31', 'Høytid'],
+    ['2028-04-01', 'Høytid'], ['2028-05-19', 'Storebror har bursdag'], ['2028-09-13', 'Mamma har bursdag'], ['2028-12-24', 'Høytid'], ['2028-12-31', 'Høytid'],
   ])
 })
 
 test('lists each birthday in range once without replacing notes or swaps', () => {
   const days = { '2027-01-22': { status: 'mamma_pappa', note: 'Hentes tidligere' } }
   const birthdays = today => upcomingItems(days, [], [], today).filter(item => item.type === 'birthday')
-  assert.deepEqual(birthdays('2027-01-22').map(item => item.date), ['2027-01-22', '2027-03-06', '2027-09-13', '2028-01-22', '2028-03-06', '2028-09-13'])
-  assert.deepEqual(birthdays('2027-01-23').map(item => item.date), ['2027-03-06', '2027-09-13', '2028-01-22', '2028-03-06', '2028-09-13'])
+  assert.deepEqual(birthdays('2027-01-22').map(item => item.date), ['2027-01-22', '2027-03-06', '2027-05-19', '2027-09-13', '2028-01-22', '2028-03-06', '2028-05-19', '2028-09-13'])
+  assert.deepEqual(birthdays('2027-01-23').map(item => item.date), ['2027-03-06', '2027-05-19', '2027-09-13', '2028-01-22', '2028-03-06', '2028-05-19', '2028-09-13'])
   assert.deepEqual(birthdays('2027-12-31').map(item => [item.date, item.badge]), [
-    ['2028-01-22', 'Jason har bursdag'], ['2028-03-06', 'Pappa har bursdag'], ['2028-09-13', 'Mamma har bursdag'],
+    ['2028-01-22', 'Jason har bursdag'], ['2028-03-06', 'Pappa har bursdag'], ['2028-05-19', 'Storebror har bursdag'], ['2028-09-13', 'Mamma har bursdag'],
   ])
   assert.deepEqual(birthdays('2029-12-31').map(item => [item.date, item.badge]), [
-    ['2030-01-22', 'Jason har bursdag'], ['2030-03-06', 'Pappa har bursdag'], ['2030-09-13', 'Mamma har bursdag'],
+    ['2030-01-22', 'Jason har bursdag'], ['2030-03-06', 'Pappa har bursdag'], ['2030-05-19', 'Storebror har bursdag'], ['2030-09-13', 'Mamma har bursdag'],
   ])
   const items = upcomingItems(days, [], [], '2027-01-22').filter(item => item.date === '2027-01-22')
   assert.equal(items.length, 2)
