@@ -73,7 +73,10 @@ test('birthday marker coexists with vacation, activity and note', async t => {
     await act(async () => { root.render(createElement(App)) })
     const tile = document.querySelector('.selected-day')
     assert.ok(tile.classList.contains('pappa_ferie'))
-    assert.ok(tile.querySelector(':scope > svg.birthday-icon'))
+    const badge = tile.querySelector(':scope > span.absolute')
+    assert.ok(badge)
+    assert.ok(badge.querySelector('svg.lucide-cake.text-white[aria-hidden="true"]'))
+    assert.equal(badge.querySelector('svg').getAttribute('stroke-width'), '2.25')
     assert.ok(tile.querySelector('.activity-dot'))
     assert.equal(tile.querySelector('.note-dot'), null)
     assert.match(tile.getAttribute('aria-label'), /Bursdag/)
@@ -392,7 +395,7 @@ test('explicit data outside the schedule window retains overlays and date marker
     assert.ok(document.querySelector('.day-override'))
     assert.match(document.querySelector('.day-note').textContent, /Notat/)
     assert.match(document.querySelector('.day-card .holiday-badge').textContent, /Helligdag/)
-    assert.ok([...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === '22').querySelector('.birthday-icon'))
+    assert.ok([...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === '22').querySelector('svg.lucide-cake'))
   } finally {
     await act(async () => { root.unmount() })
     rowsByTable = {}

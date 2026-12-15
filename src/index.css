@@ -57,7 +57,6 @@ h1,h2,h3,p{margin-top:0}
 .rotation-hint{text-align:center;margin-top:12px}
 .holiday-badge{display:inline-block;margin:12px 0 0;padding:6px 10px;border-radius:10px;background:#491d1d;color:#fecaca;font-size:12px;font-weight:700}
 .activity-dot{left:1px;bottom:1px;border:1px solid #082f33;background:#22d3ee;box-shadow:0 0 0 1px #fff}
-.birthday-icon{pointer-events:none;position:absolute;right:4px;top:4px;width:8px;height:8px;flex-shrink:0;color:#fda4af}
 .birthday-badge{display:inline-flex;align-items:center;gap:5px;margin:12px 0 0;padding:6px 10px;border-radius:10px;background:#4c1026;color:#fecdd3;font-size:12px;font-weight:700}
 .upcoming-badge.birthday-badge{margin-top:6px;background:#4c1026;color:#fecdd3}
 .vacation-badge{display:inline-block;margin:12px 0 0;padding:6px 10px;border-radius:10px;font-size:12px;font-weight:700;overflow-wrap:anywhere}
