@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { act, createElement } from 'react'
 import { createServer } from 'vite'
+import { generateAnnualSchedule } from './lib/annualSchedule.js'
 
 let server
 let dom
@@ -369,7 +370,7 @@ test('today summary updates at local midnight without changing the selected day'
   }
 })
 
-test('dates outside the schedule window show no custody status while retaining date markers', async t => {
+test('explicit data outside the schedule window retains overlays and date markers', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2028-01-01T12:00:00Z') })
   rowsByTable = {
     visitation_days: [{ date: '2028-01-01', status: 'mamma_pappa', note: 'Notat' }],
@@ -380,18 +381,65 @@ test('dates outside the schedule window show no custody status while retaining d
   try {
     await act(async () => { root.render(createElement(App)) })
     const tile = document.querySelector('.selected-day')
-    assert.ok(tile.classList.contains('none'))
+    assert.ok(tile.classList.contains('pappa_ferie'))
     assert.ok(tile.classList.contains('holiday'))
-    assert.equal(tile.querySelector('.day-label'), null)
+    assert.equal(tile.querySelector('.day-label').textContent, 'Ferie')
     assert.equal(tile.querySelector('.day-direction'), null)
-    assert.equal(tile.querySelector('.rotation-dot'), null)
-    assert.match(document.querySelector('.day-card .status-badge').textContent, /Ingen registrering/)
-    assert.equal(document.querySelector('.vacation-badge'), null)
-    assert.equal(document.querySelector('.day-override'), null)
+    assert.match(document.querySelector('.day-card .status-badge').textContent, /Pappa ferie/)
+    assert.ok(document.querySelector('.vacation-badge'))
+    assert.ok(document.querySelector('.day-override'))
     assert.match(document.querySelector('.day-note').textContent, /Notat/)
     assert.match(document.querySelector('.day-card .holiday-badge').textContent, /Helligdag/)
     assert.ok([...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === '22').querySelector('.birthday-icon'))
   } finally {
+    await act(async () => { root.unmount() })
+    rowsByTable = {}
+  }
+})
+
+test('admin saves only selected days without changing the rotation', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-15T12:00:00Z') })
+  const rotation = [...generateAnnualSchedule(2026), ...generateAnnualSchedule(2027)]
+  rowsByTable = { visitation_days: structuredClone(rotation) }
+  const originalFrom = globalThis.testSupabase.from
+  const writes = []
+  globalThis.testSupabase.from = table => {
+    const query = originalFrom(table)
+    query.upsert = async (row, options) => {
+      writes.push({ table, row: structuredClone(row), options })
+      assert.equal(table, 'visitation_days')
+      assert.equal(Array.isArray(row), false)
+      rowsByTable.visitation_days = [...rowsByTable.visitation_days.filter(day => day.date !== row.date), row].sort((a, b) => a.date.localeCompare(b.date))
+      return { error: null }
+    }
+    return query
+  }
+  const root = createRoot(document.getElementById('root'))
+  const save = async (day, choice) => {
+    await act(async () => { [...document.querySelectorAll('.day-tile')].find(tile => tile.querySelector('.day-number')?.textContent === day).click() })
+    await act(async () => { document.querySelector('.day-edit-button').click() })
+    await act(async () => { [...document.querySelectorAll('.day-edit .choice')].find(button => button.textContent === choice).click() })
+    await act(async () => { document.querySelector('.day-edit').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })) })
+  }
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    for (const day of ['15', '16', '17']) await save(day, 'Mamma')
+    assert.deepEqual(writes, ['15', '16', '17'].map(day => ({
+      table: 'visitation_days', row: { date: `2026-12-${day}`, status: 'mamma', note: null }, options: { onConflict: 'date' },
+    })))
+    assert.equal(rowsByTable.visitation_days.some(day => day.date === '2026-12-14'), false)
+    assert.deepEqual(rowsByTable.visitation_days.filter(day => day.date >= '2026-12-18'), rotation)
+    assert.match(document.querySelector('.stay-summary').textContent, /I dag er du hos Mamma.*Neste bytte: fredag.*om 3 dager/)
+    for (const [choice, status] of [['Pappa', 'pappa'], ['Byttedag M → P', 'mamma_pappa'], ['Byttedag P → M', 'pappa_mamma'], ['Fjern', 'none']]) {
+      await save('17', choice)
+      assert.equal(writes.at(-1).row.status, status)
+    }
+    await save('18', 'Fjern')
+    assert.equal(writes.at(-1).row.status, 'none')
+    assert.ok(document.querySelector('.selected-day.none'))
+    assert.deepEqual(rowsByTable.visitation_days.filter(day => day.date > '2026-12-18'), rotation.filter(day => day.date > '2026-12-18'))
+  } finally {
+    globalThis.testSupabase.from = originalFrom
     await act(async () => { root.unmount() })
     rowsByTable = {}
   }

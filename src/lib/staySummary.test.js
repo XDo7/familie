@@ -69,11 +69,28 @@ test('before the active window the summary is unassigned and counts down to its 
   })
 })
 
-test('rotation fallback uses the anchored six-week schedule including note-only days', () => {
+test('manual pre-window days count down across the schedule boundary', () => {
+  const visitationDays = {
+    '2026-12-15': { status: 'mamma' },
+    '2026-12-16': { status: 'mamma' },
+    '2026-12-17': { status: 'mamma' },
+    '2026-12-18': { status: 'mamma_pappa' },
+  }
+  assert.deepEqual(summary({ today: '2026-12-15', visitationDays }), {
+    status: 'mamma', text: 'I dag er du hos Mamma', next: 'Neste bytte: fredag (om 3 dager)',
+  })
+  assert.equal(summary({ today: '2026-12-17', visitationDays }).next, 'Neste bytte: i morgen')
+  visitationDays['2026-12-16'] = { status: 'pappa_mamma' }
+  assert.equal(summary({ today: '2026-12-15', visitationDays }).next, 'Neste bytte: i morgen')
+  assert.equal(summary({ today: '2026-12-15', visitationDays, dayOverrides: { '2026-12-16': { override_status: 'mamma' } } }).next, 'Neste bytte: fredag (om 3 dager)')
+  assert.equal(summary({ today: '2026-12-15', visitationDays, vacations: [vacation('2026-12-15', '2026-12-15', 'pappa')] }).text, 'I dag er du hos Pappa (ferie)')
+})
+
+test('explicit unassigned days take precedence over rotation', () => {
   const result = getTodayStaySummary({ today: '2026-12-20', visitationDays: {
     '2026-12-20': { status: 'none', note: 'Hei' },
   }, vacations: [] })
-  assert.equal(result.text, 'I dag er du hos Pappa')
+  assert.equal(result.text, 'Ingen aktiv turnus i dag')
   assert.equal(result.next, 'Neste bytte: i morgen')
 })
 

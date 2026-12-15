@@ -12,7 +12,7 @@ test('vacations, day overrides, saved days and rotation resolve in order', () =>
   assert.equal(resolveDayStatus(date, { visitationDays }), 'pappa')
   assert.equal(resolveDayStatus(date), 'mamma')
   assert.equal(resolveDayStatus('2026-12-21'), 'pappa_mamma')
-  assert.equal(resolveDayStatus(date, { visitationDays: { [date]: { status: 'none' } } }), 'mamma')
+  assert.equal(resolveDayStatus(date, { visitationDays: { [date]: { status: 'none' } } }), 'none')
 })
 
 test('removing an override restores the unchanged saved day or rotation', () => {
@@ -27,15 +27,16 @@ test('removing an override restores the unchanged saved day or rotation', () => 
   assert.equal(resolveDayStatus(date, { dayOverrides }), 'mamma')
 })
 
-test('dates outside the schedule window are unassigned despite saved days, overrides, and vacations', () => {
-  const vacations = [{ id: 'v', created_at: '2026-01-01', start_date: '2026-12-17', end_date: '2026-12-17', parent: 'pappa' }]
+test('dates outside the schedule window honor explicit data without rotation fallback', () => {
   for (const date of ['2026-12-17', '2028-01-01']) {
-    assert.equal(resolveDayStatus(date, {
-      visitationDays: { [date]: { status: 'mamma_pappa' } },
-      dayOverrides: { [date]: { override_status: 'pappa' } },
-      vacations,
-    }), 'none')
-    assert.equal(resolveDayStatus(date), 'none')
+    const visitationDays = { [date]: { status: 'mamma_pappa' } }
+    const dayOverrides = { [date]: { override_status: 'pappa' } }
+    const vacations = [{ id: 'v', created_at: '2026-01-01', start_date: date, end_date: date, parent: 'mamma' }]
+    const rotationFallback = () => { throw new Error('fallback outside schedule window') }
+    assert.equal(resolveDayStatus(date, { visitationDays, dayOverrides, vacations, rotationFallback }), 'mamma_ferie')
+    assert.equal(resolveDayStatus(date, { visitationDays, dayOverrides, rotationFallback }), 'pappa')
+    assert.equal(resolveDayStatus(date, { visitationDays, rotationFallback }), 'mamma_pappa')
+    assert.equal(resolveDayStatus(date, { rotationFallback }), 'none')
   }
 })
 
