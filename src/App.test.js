@@ -73,7 +73,8 @@ test('birthday marker coexists with vacation, activity and note', async t => {
     await act(async () => { root.render(createElement(App)) })
     const tile = document.querySelector('.selected-day')
     assert.ok(tile.classList.contains('pappa_ferie'))
-    assert.ok(tile.querySelector(':scope > svg.birthday-icon'))
+    assert.ok(tile.classList.contains('birthday-tile'))
+    assert.equal(tile.querySelector('svg.lucide-cake'), null)
     assert.ok(tile.querySelector('.activity-dot'))
     assert.equal(tile.querySelector('.note-dot'), null)
     assert.match(tile.getAttribute('aria-label'), /Bursdag/)
@@ -84,10 +85,12 @@ test('birthday marker coexists with vacation, activity and note', async t => {
     assert.match(card.textContent, /Svømming/)
     assert.match(card.textContent, /Ta med gave/)
     assert.match(card.querySelector('.birthday-badge').textContent, /Bursdag/)
+    assert.ok(card.querySelector('.birthday-badge svg.lucide-cake'))
     const birthday = [...document.querySelectorAll('.upcoming')].find(item => item.querySelector('.birthday-badge'))
     assert.match(birthday.textContent, /22\. januar 2027/)
     assert.ok(birthday.querySelector('.birthday-badge svg'))
     await act(async () => { [...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === '21').click() })
+    assert.equal(document.querySelector('.selected-day').classList.contains('birthday-tile'), false)
     assert.equal(document.querySelector('.day-card .birthday-badge'), null)
   } finally {
     await act(async () => { root.unmount() })
@@ -175,6 +178,10 @@ test('swap labels and directions remain separate with or without indicators', as
   try {
     await act(async () => { root.render(createElement(App)) })
     const tile = day => [...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === day)
+    assert.ok(tile('22').classList.contains('birthday-tile'))
+    assert.deepEqual([...tile('22').children].map(item => item.className), ['day-number', 'day-label', 'day-direction'])
+    assert.equal(tile('22').querySelector('.day-label').textContent, 'Byttedag')
+    assert.equal(tile('22').querySelector('.day-direction').textContent, 'M → P')
     for (const [day, direction] of [['23', 'P → M'], ['24', 'M → P']]) {
       assert.equal(tile(day).querySelector('.day-label').textContent, 'Byttedag')
       assert.equal(tile(day).querySelector('.day-direction').textContent, direction)
@@ -392,7 +399,7 @@ test('explicit data outside the schedule window retains overlays and date marker
     assert.ok(document.querySelector('.day-override'))
     assert.match(document.querySelector('.day-note').textContent, /Notat/)
     assert.match(document.querySelector('.day-card .holiday-badge').textContent, /Helligdag/)
-    assert.ok([...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === '22').querySelector('.birthday-icon'))
+    assert.ok([...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === '22').classList.contains('birthday-tile'))
   } finally {
     await act(async () => { root.unmount() })
     rowsByTable = {}
