@@ -105,6 +105,7 @@ test('all birthday tiles and day cards retain saved notes', async t => {
     visitation_days: [
       { date: '2027-01-22', status: 'mamma', note: 'Jason-notat' },
       { date: '2027-03-06', status: 'pappa', note: 'Pappa-notat' },
+      { date: '2027-05-19', status: 'mamma_pappa', note: 'Storebror-notat' },
       { date: '2027-09-13', status: 'mamma_pappa', note: 'Mamma-notat' },
     ],
   }
@@ -114,7 +115,8 @@ test('all birthday tiles and day cards retain saved notes', async t => {
     for (const [months, day, label, note] of [
       [0, '22', 'Jason har bursdag', 'Jason-notat'],
       [2, '6', 'Pappa har bursdag', 'Pappa-notat'],
-      [6, '13', 'Mamma har bursdag', 'Mamma-notat'],
+      [2, '19', 'Storebror har bursdag', 'Storebror-notat'],
+      [4, '13', 'Mamma har bursdag', 'Mamma-notat'],
     ]) {
       for (let i = 0; i < months; i++) {
         await act(async () => { document.querySelector('[aria-label="Neste måned"]').click() })
