@@ -76,7 +76,7 @@ test('birthday marker coexists with vacation, activity and note', async t => {
     const badge = tile.querySelector(':scope > span.absolute')
     assert.ok(badge)
     assert.ok(badge.querySelector('svg.lucide-cake.text-white[aria-hidden="true"]'))
-    assert.equal(badge.querySelector('svg').getAttribute('stroke-width'), '2.25')
+    assert.equal(badge.querySelector('svg').getAttribute('stroke-width'), '2.5')
     assert.ok(tile.querySelector('.activity-dot'))
     assert.equal(tile.querySelector('.note-dot'), null)
     assert.match(tile.getAttribute('aria-label'), /Bursdag/)
