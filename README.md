@@ -54,6 +54,8 @@ Varsler viser inntil 100 tegn av meldingen på enhetens låseskjerm. Slå dem av
 
 Administrator kan redigere dager og notater, eller lagre en 42-dagers turnus i Innstillinger. Startdatoen må være en mandag. Generering overskriver dagvalg i valgt periode, også med «Ingen», men beholder eksisterende notater. Kalenderendringer synkroniseres via Supabase Realtime.
 
+Lagrede dager, dagsbytter, ferier og aktiviteter mellomlagres i nettleserens localStorage og vises mens kalenderen oppdateres fra Supabase. Dataene kan derfor være utdaterte ved tilkoblingsfeil og blir liggende på enheten til nettleserdataene slettes. Mellomlagring er ikke tilgjengelig i alle nettlesermoduser.
+
 Administrator åpner og lukker Innstillinger med tannhjulet i toppteksten. Seksjonene åpnes ved å trykke på overskriften, og er lukket hver gang Innstillinger åpnes.
 
 Under Backup kan administrator laste ned eller importere en JSON-sikkerhetskopi, eller lagre og gjenopprette ett øyeblikksbilde i skyen. Gjenoppretting overskriver oppføringer med samme dato eller ID, men sletter ikke andre oppføringer. Gjenopprettingen skjer tabellvis; ved en feil kan noen tabeller allerede være endret. Oppbevar JSON-filer trygt: de inneholder kalenderdata og notater.

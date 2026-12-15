@@ -4,7 +4,7 @@ import SettingsSection from './SettingsSection.jsx'
 import { supabase } from '../lib/supabase.js'
 import { createBackup, restoreBackup, validateBackup } from '../lib/backup.js'
 
-export default function BackupSettings({ email, report }) {
+export default function BackupSettings({ email, report, clearCachedRows }) {
   const [snapshot, setSnapshot] = useState(null)
   const [cloudReady, setCloudReady] = useState(false)
   const [showEmail, setShowEmail] = useState(false)
@@ -98,6 +98,7 @@ export default function BackupSettings({ email, report }) {
       for (const [table, key] of tables) {
         const { error: deleteError } = await supabase.from(table).delete().not(key, 'is', null)
         if (deleteError) throw new Error(`Kunne ikke nullstille ${table}: ${deleteError.message}. Tidligere tabeller kan allerede være endret.`)
+        clearCachedRows(table, () => true)
       }
     }, 'Nullstillingen er fullført.')
   }

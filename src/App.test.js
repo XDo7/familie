@@ -4,6 +4,7 @@ import { JSDOM } from 'jsdom'
 import { act, createElement } from 'react'
 import { createServer } from 'vite'
 import { generateAnnualSchedule } from './lib/annualSchedule.js'
+import { writeScheduleCache } from './lib/scheduleCache.js'
 
 let server
 let dom
@@ -276,6 +277,7 @@ test('Pappa removes an override and immediately restores the saved day', async t
     assert.ok(document.querySelector('.selected-day.pappa'))
     assert.equal(document.querySelector('.selected-day .rotation-dot'), null)
     assert.equal(rowsByTable.visitation_days[0].note, 'Opprinnelig')
+    assert.equal(localStorage.getItem('visitation:cache:day_overrides:v1'), '[]')
   } finally {
     globalThis.testSupabase.from = originalFrom
     await act(async () => { root.unmount() })
@@ -442,5 +444,111 @@ test('admin saves only selected days without changing the rotation', async t => 
     globalThis.testSupabase.from = originalFrom
     await act(async () => { root.unmount() })
     rowsByTable = {}
+  }
+})
+
+test('cached layers render before revalidation and fresh rows replace them', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-15T12:00:00Z') })
+  const cached = {
+    visitation_days: [{ date: '2026-12-15', status: 'mamma', note: 'Lagret' }],
+    day_overrides: [{ date: '2026-12-16', override_status: 'pappa' }],
+    vacations: [{ id: 'v', start_date: '2026-12-17', end_date: '2026-12-17', parent: 'mamma', created_at: '2026-01-01' }],
+    activities: [{ id: 'a', title: 'Fotball', schedule_type: 'single', specific_date: '2026-12-15' }],
+  }
+  for (const [table, rows] of Object.entries(cached)) writeScheduleCache(table, rows)
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const originalFrom = globalThis.testSupabase.from
+  globalThis.testSupabase.from = table => {
+    const query = originalFrom(table)
+    if (table in cached) query.then = resolve => gate.then(() => ({ data: [], error: null })).then(resolve)
+    return query
+  }
+  const root = createRoot(document.getElementById('root'))
+  const tile = day => [...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === day)
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    assert.ok(tile('15').classList.contains('mamma'))
+    assert.ok(tile('15').querySelector('.activity-dot'))
+    assert.ok(tile('16').classList.contains('pappa'))
+    assert.ok(tile('17').classList.contains('mamma_ferie'))
+    assert.match(document.querySelector('.day-card').textContent, /Lagret/)
+    await act(async () => { release(); await gate })
+    for (const day of ['15', '16', '17']) assert.ok(tile(day).classList.contains('none'))
+    assert.equal(tile('15').querySelector('.activity-dot'), null)
+    for (const table of Object.keys(cached)) assert.equal(localStorage.getItem(`visitation:cache:${table}:v1`), '[]')
+  } finally {
+    release()
+    globalThis.testSupabase.from = originalFrom
+    await act(async () => { root.unmount() })
+  }
+})
+
+test('realtime deletions clear cached layers immediately and invalidate older fetches', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: new Date('2026-12-15T12:00:00Z') })
+  const cached = {
+    visitation_days: [{ date: '2026-12-15', status: 'mamma' }, { date: '2026-12-20', status: 'mamma' }],
+    day_overrides: [{ date: '2026-12-16', override_status: 'pappa' }],
+    vacations: [{ id: 'v', start_date: '2026-12-17', end_date: '2026-12-17', parent: 'mamma', created_at: '2026-01-01' }],
+    activities: [{ id: 'a', title: 'Fotball', schedule_type: 'single', specific_date: '2026-12-15' }],
+  }
+  for (const [table, rows] of Object.entries(cached)) writeScheduleCache(table, rows)
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const originalFrom = globalThis.testSupabase.from
+  const originalChannel = globalThis.testSupabase.channel
+  const callbacks = {}
+  globalThis.testSupabase.from = table => {
+    const query = originalFrom(table)
+    if (table in cached) query.then = resolve => gate.then(() => ({ data: cached[table], error: null })).then(resolve)
+    return query
+  }
+  globalThis.testSupabase.channel = name => name === 'visitation-changes' ? {
+    on(_event, filter, callback) { callbacks[filter.table] = callback; return this },
+    subscribe() { return this },
+  } : originalChannel(name)
+  const root = createRoot(document.getElementById('root'))
+  const tile = day => [...document.querySelectorAll('.day-tile')].find(item => item.querySelector('.day-number').textContent === day)
+  try {
+    await act(async () => { root.render(createElement(App)) })
+    await act(async () => {
+      callbacks.visitation_days({ table: 'visitation_days', eventType: 'UPDATE', new: { date: '2026-12-15', status: 'pappa' } })
+      callbacks.activities({ table: 'activities', eventType: 'INSERT', new: { id: 'b', title: 'Dans', schedule_type: 'single', specific_date: '2026-12-16' } })
+    })
+    assert.ok(tile('15').classList.contains('pappa'))
+    assert.ok(tile('16').querySelector('.activity-dot'))
+    assert.equal(JSON.parse(localStorage.getItem('visitation:cache:visitation_days:v1')).find(row => row.date === '2026-12-15').status, 'pappa')
+    await act(async () => {
+      for (const [table, key, value] of [
+        ['visitation_days', 'date', '2026-12-15'], ['visitation_days', 'date', '2026-12-20'],
+        ['day_overrides', 'date', '2026-12-16'], ['vacations', 'id', 'v'], ['activities', 'id', 'a'], ['activities', 'id', 'b'],
+      ]) callbacks[table]({ table, eventType: 'DELETE', old: { [key]: value } })
+      release()
+      await gate
+    })
+    for (const day of ['15', '16', '17']) assert.ok(tile(day).classList.contains('none'))
+    assert.ok(tile('20').classList.contains('pappa'))
+    assert.equal(tile('15').querySelector('.activity-dot'), null)
+    for (const table of Object.keys(cached)) assert.equal(localStorage.getItem(`visitation:cache:${table}:v1`), '[]')
+    await act(async () => { root.unmount() })
+    globalThis.testSupabase.from = table => {
+      const query = originalFrom(table)
+      if (table in cached) query.then = () => {}
+      return query
+    }
+    const reloaded = createRoot(document.getElementById('root'))
+    try {
+      await act(async () => { reloaded.render(createElement(App)) })
+      for (const day of ['15', '16', '17']) assert.ok(tile(day).classList.contains('none'))
+      assert.ok(tile('20').classList.contains('pappa'))
+      assert.equal(tile('15').querySelector('.activity-dot'), null)
+    } finally {
+      await act(async () => { reloaded.unmount() })
+    }
+  } finally {
+    release()
+    globalThis.testSupabase.from = originalFrom
+    globalThis.testSupabase.channel = originalChannel
+    await act(async () => { root.unmount() })
   }
 })

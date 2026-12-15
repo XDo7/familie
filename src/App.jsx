@@ -14,6 +14,7 @@ import { dateKey, generateCycle, monthDays, parseDate, weekdays } from './lib/ca
 import { baseRotationStatus, generateAnnualSchedule, SCHEDULE_START_DATE } from './lib/annualSchedule.js'
 import { vacationStatuses } from './lib/vacation.js'
 import { activitiesForDate, vacationForDate } from './lib/overlays.js'
+import { readScheduleCache, readStorage, scheduleKeys, validScheduleRows, writeScheduleCache, writeStorage } from './lib/scheduleCache.js'
 import { upcomingItems } from './lib/upcoming.js'
 import { getTodayStaySummary } from './lib/staySummary.js'
 import { norwegianHolidays } from './utils/norwegianHolidays.js'
@@ -53,7 +54,7 @@ function PinScreen({ onUnlock }) {
   function submit(event) {
     event.preventDefault()
     if (pin === familyPin && /^\d{4}$/.test(pin)) {
-      localStorage.setItem('familie-pin', pin)
+      writeStorage('familie-pin', pin)
       onUnlock()
     } else setError('Feil PIN-kode. Prøv igjen.')
   }
@@ -167,7 +168,7 @@ async function countYear(year) {
   return count
 }
 
-function AnnualGenerator({ report }) {
+function AnnualGenerator({ report, clearCachedRows }) {
   const [counts, setCounts] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -218,6 +219,7 @@ function AnnualGenerator({ report }) {
     try {
       const { error: deleteError } = await supabase.from('visitation_days').delete().gte('date', year === 2026 ? SCHEDULE_START_DATE : `${year}-01-01`).lte('date', `${year}-12-31`)
       if (deleteError) throw deleteError
+      clearCachedRows('visitation_days', row => row.date >= (year === 2026 ? SCHEDULE_START_DATE : `${year}-01-01`) && row.date <= `${year}-12-31`)
       setMessage(`Årsplanen for ${year} er fjernet.`)
       await Promise.all([loadCounts(), report()])
     } catch (err) { setError(`Kunne ikke fjerne ${year}: ${err.message}`) }
@@ -237,7 +239,7 @@ function AnnualGenerator({ report }) {
   </SettingsSection>
 }
 
-function SettingsPage({ admin, email, onLogin, onLogout, report, vacations, activities }) {
+function SettingsPage({ admin, email, onLogin, onLogout, report, removeCachedRow, clearCachedRows, vacations, activities }) {
   const [pattern, setPattern] = useState(Array(42).fill('none'))
   const [start, setStart] = useState('')
   const [weeks, setWeeks] = useState('6')
@@ -288,16 +290,16 @@ function SettingsPage({ admin, email, onLogin, onLogout, report, vacations, acti
       const { error: saveError } = await supabase.from('visitation_days').upsert(rows, { onConflict: 'date' })
       if (saveError) throw saveError
       setMessage(`Kalenderen er fylt ut for ${weeks} uker.`)
-      report()
+      await report()
     } catch (err) { setError(`Kunne ikke fylle ut kalenderen: ${err.message}`) }
     finally { setBusy(false) }
   }
   return <section className="settings-page" aria-label="Innstillinger">
     <div className="settings-account"><div><strong>{admin ? 'Redigeringsmodus' : 'Visningsmodus'}</strong><p className="muted">{admin ? 'Du er logget inn som administrator.' : 'Logg inn for å gjøre endringer.'}</p></div>
       <button className="secondary" onClick={admin ? onLogout : onLogin}>{admin ? 'Logg ut' : 'Admin innlogging'}</button></div>
-    {admin && <VacationSettings report={report} vacations={vacations} />}
-    {admin && <ActivitySettings report={report} activities={activities} />}
-    {admin && <AnnualGenerator report={report} />}
+    {admin && <VacationSettings report={report} removeCachedRow={removeCachedRow} vacations={vacations} />}
+    {admin && <ActivitySettings report={report} removeCachedRow={removeCachedRow} activities={activities} />}
+    {admin && <AnnualGenerator report={report} clearCachedRows={clearCachedRows} />}
     {admin && <SettingsSection title="6-ukers turnus">
       <p className="muted">Trykk på en dag for å endre den. Mønsteret gjentas hver sjette uke.</p>
       <div className="pattern-header"><span />{weekdays.map(day => <span key={day}>{day}</span>)}</div>
@@ -315,20 +317,22 @@ function SettingsPage({ admin, email, onLogin, onLogout, report, vacations, acti
       </form>
       {error && <p className="error" role="alert">{error}</p>}{message && <p className="success" role="status">{message}</p>}
     </SettingsSection>}
-    {admin && <BackupSettings email={email} report={async reloadTemplate => { if (reloadTemplate) setTemplateVersion(version => version + 1); await report() }} />}
+    {admin && <BackupSettings email={email} clearCachedRows={clearCachedRows} report={async reloadTemplate => { if (reloadTemplate) setTemplateVersion(version => version + 1); await report() }} />}
   </section>
 }
 
 export default function App() {
-  const [unlocked, setUnlocked] = useState(() => localStorage.getItem('familie-pin') === familyPin && /^\d{4}$/.test(familyPin))
+  const [unlocked, setUnlocked] = useState(() => readStorage('familie-pin') === familyPin && /^\d{4}$/.test(familyPin))
   const [session, setSession] = useState(null)
   const [month, setMonth] = useState(() => { const today = new Date(); return new Date(today.getFullYear(), today.getMonth(), 1) })
   const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()))
   const [today, setToday] = useState(() => dateKey(new Date()))
-  const [days, setDays] = useState({})
-  const [vacations, setVacations] = useState([])
-  const [activities, setActivities] = useState([])
-  const [dayOverrides, setDayOverrides] = useState({})
+  const [initialRows] = useState(() => Object.fromEntries(Object.keys(scheduleKeys).map(table => [table, readScheduleCache(table)])))
+  const cachedRows = useRef(initialRows)
+  const [days, setDays] = useState(() => Object.fromEntries(initialRows.visitation_days.map(row => [row.date, row])))
+  const [vacations, setVacations] = useState(() => initialRows.vacations)
+  const [activities, setActivities] = useState(() => initialRows.activities)
+  const [dayOverrides, setDayOverrides] = useState(() => Object.fromEntries(initialRows.day_overrides.map(row => [row.date, row])))
   const [logistics, setLogistics] = useState({})
   const [modal, setModal] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -340,6 +344,24 @@ export default function App() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(Boolean(supabase))
   const refreshVersion = useRef(0)
+  const commitRows = useCallback((table, rows) => {
+    const sorted = [...rows]
+    if (table === 'vacations') sorted.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+    if (table === 'activities') sorted.sort((a, b) => a.title.localeCompare(b.title, 'nb') || a.id.localeCompare(b.id))
+    writeScheduleCache(table, sorted)
+    cachedRows.current = { ...cachedRows.current, [table]: sorted }
+    if (table === 'visitation_days') setDays(Object.fromEntries(sorted.map(row => [row.date, row])))
+    if (table === 'day_overrides') setDayOverrides(Object.fromEntries(sorted.map(row => [row.date, row])))
+    if (table === 'vacations') setVacations(sorted)
+    if (table === 'activities') setActivities(sorted)
+  }, [])
+  const clearCachedRows = useCallback((table, predicate) => {
+    refreshVersion.current++
+    commitRows(table, cachedRows.current[table].filter(row => !predicate(row)))
+  }, [commitRows])
+  const removeCachedRow = useCallback((table, key) => {
+    clearCachedRows(table, row => row[scheduleKeys[table]] === key)
+  }, [clearCachedRows])
   const user = session?.user
   const role = parentRole(user, adminEmail, mammaEmail)
   const admin = role === 'pappa'
@@ -398,23 +420,26 @@ export default function App() {
       }
     }
     try {
-      const [rows, vacationRows, activityRows, overrideRows, logisticsRows] = await Promise.all([
-        loadRows('visitation_days', 'date'), loadRows('vacations', 'id'), loadRows('activities', 'id'),
-        loadRows('day_overrides', 'date'), loadRows('handover_logistics', 'swap_date'),
+      const results = await Promise.allSettled([
+        ...Object.entries(scheduleKeys).map(async ([table, key]) => {
+          const rows = await loadRows(table, key)
+          if (version === refreshVersion.current) commitRows(table, rows)
+        }),
+        (async () => {
+          const rows = await loadRows('handover_logistics', 'swap_date')
+          if (version === refreshVersion.current) setLogistics(Object.fromEntries(rows.map(row => [row.swap_date, row])))
+        })(),
       ])
       if (version !== refreshVersion.current) return
-      setDays(Object.fromEntries(rows.map(day => [day.date, day])))
-      setVacations(vacationRows.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)))
-      setActivities(activityRows.sort((a, b) => a.title.localeCompare(b.title, 'nb') || a.id.localeCompare(b.id)))
-      setDayOverrides(Object.fromEntries(overrideRows.map(row => [row.date, row])))
-      setLogistics(Object.fromEntries(logisticsRows.map(row => [row.swap_date, row])))
+      const failed = results.find(result => result.status === 'rejected')
+      if (failed) throw failed.reason
       setError('')
     } catch (loadError) {
       if (version === refreshVersion.current) setError(`Kunne ikke hente kalenderen: ${loadError.message}`)
     } finally {
       if (version === refreshVersion.current) setLoading(false)
     }
-  }, [])
+  }, [commitRows])
   useEffect(() => {
     if (!supabase || !unlocked) return
     let active = true
@@ -429,7 +454,15 @@ export default function App() {
       if (!parentRole(nextSession?.user, adminEmail, mammaEmail)) setMessagesOpen(false)
     })
     let refreshTimer
-    const changed = () => {
+    const changed = payload => {
+      refreshVersion.current++
+      const table = payload?.table
+      const key = scheduleKeys[table]
+      if (key && payload.eventType === 'DELETE' && payload.old?.[key] != null) {
+        removeCachedRow(table, payload.old[key])
+      } else if (key && (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') && validScheduleRows(table, [payload.new])) {
+        commitRows(table, [...cachedRows.current[table].filter(row => row[key] !== payload.new[key] && row[key] !== payload.old?.[key]), payload.new])
+      }
       clearTimeout(refreshTimer)
       refreshTimer = setTimeout(refresh, 250)
     }
@@ -445,7 +478,7 @@ export default function App() {
     })
     refresh()
     return () => { active = false; clearTimeout(refreshTimer); refreshVersion.current++; subscription.unsubscribe(); supabase.removeChannel(channel) }
-  }, [unlocked, refresh])
+  }, [unlocked, refresh, removeCachedRow, commitRows])
   const tiles = useMemo(() => monthDays(month), [month])
   const holidays = useMemo(() => norwegianHolidays(month.getFullYear()), [month])
   const staySummary = getTodayStaySummary({ today, visitationDays: days, vacations, dayOverrides })
@@ -462,7 +495,7 @@ export default function App() {
     if (!supabase || user?.email?.toLowerCase() !== 'xdoseven@gmail.com') return 'Bare Pappa kan fjerne dagsbytter.'
     const { data, error: deleteError } = await supabase.from('day_overrides').delete().eq('date', date).select('date').maybeSingle()
     if (deleteError || !data) return `Kunne ikke fjerne dagsbyttet: ${deleteError?.message || 'Dagsbyttet finnes ikke lenger.'}`
-    setDayOverrides(rows => { const next = { ...rows }; delete next[date]; return next })
+    removeCachedRow('day_overrides', date)
     await refresh()
     return null
   }
@@ -516,7 +549,7 @@ export default function App() {
     {!supabase && <div className="notice" role="alert">Supabase er ikke konfigurert. Kalenderen kan ikke synkroniseres.</div>}
     {error && <div className="notice" role="alert">{error}</div>}
     {messagesOpen && role && push.error && <div className="notice" role="alert">{push.error}</div>}
-    {messagesOpen && role ? <Mailbox key={`${user.id}-${role}`} role={role} mailbox={mailbox} deleteMode={admin && deleteMode} onSwapResponded={refresh} /> : settingsOpen && admin ? <SettingsPage admin={admin} email={session.user.email} onLogin={() => setModal('login')} onLogout={logout} report={refresh} vacations={vacations} activities={activities} /> : <>
+    {messagesOpen && role ? <Mailbox key={`${user.id}-${role}`} role={role} mailbox={mailbox} deleteMode={admin && deleteMode} onSwapResponded={refresh} /> : settingsOpen && admin ? <SettingsPage admin={admin} email={session.user.email} onLogin={() => setModal('login')} onLogout={logout} report={refresh} removeCachedRow={removeCachedRow} clearCachedRows={clearCachedRows} vacations={vacations} activities={activities} /> : <>
     <section className="calendar-card" aria-label="Kalender">
       <div className="month-nav"><button className="icon-button" aria-label="Forrige måned" onClick={() => changeMonth(-1)}><ChevronLeft size={20} /></button><h2>{monthFormat.format(month)}</h2><button className="icon-button" aria-label="Neste måned" onClick={() => changeMonth(1)}><ChevronRight size={20} /></button></div>
       <div className="calendar-grid weekday-row">{weekdays.map(day => <span key={day}>{day}</span>)}</div>
