@@ -1,4 +1,4 @@
-import { baseRotationStatus, isWithinScheduleWindow, SCHEDULE_START_DATE } from './annualSchedule.js'
+import { baseRotationStatus, SCHEDULE_START_DATE } from './annualSchedule.js'
 import { resolveDayStatus } from '../utils/swapOverrides.js'
 
 const DAY = 86400000
@@ -23,7 +23,6 @@ export function getTodayStaySummary({ today, visitationDays, vacations, dayOverr
   for (let count = 1; count <= maxCount; count++) {
     const date = new Date(start + count * DAY)
     const key = date.toISOString().slice(0, 10)
-    if (!isWithinScheduleWindow(key)) continue
     const vacationStart = vacations.some(vacation => vacation.start_date === key)
     const swap = Boolean(swapText[statusForDate(key)])
     if (!vacationStart && !swap) continue

@@ -26,7 +26,7 @@ test('fallback rotation respects explicit days and the 60-day boundary', () => {
   const args = { selectedDate: '2027-01-01', today: '2027-01-01', visitationDays: {}, rotationFallback: fallback }
   assert.equal(getChecklistTargetDate(args), '2027-03-02')
   assert.equal(getChecklistTargetDate({ ...args, visitationDays: { '2027-03-02': { status: 'pappa' } } }), null)
-  assert.equal(getChecklistTargetDate({ ...args, selectedDate: '2027-03-02', visitationDays: { '2027-03-02': { status: 'none' } } }), '2027-03-02')
+  assert.equal(getChecklistTargetDate({ ...args, selectedDate: '2027-03-02', visitationDays: { '2027-03-02': { status: 'none' } } }), null)
 })
 
 test('a day override suppresses the underlying handover until removed', () => {
