@@ -7,7 +7,7 @@ const weekdays = ['Søndag', 'Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag',
 const emptyVacation = { parent: 'pappa', start_date: '', end_date: '', title: '' }
 const emptyActivity = { title: '', schedule_type: 'weekly', day_of_week: '1', specific_date: '', start_date: '', end_date: '', time_label: '', location: '' }
 
-function useOverlayForm(table, empty, report) {
+function useOverlayForm(table, empty, report, removeCachedRow) {
   const [form, setForm] = useState(empty)
   const [editing, setEditing] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -39,6 +39,7 @@ function useOverlayForm(table, empty, report) {
     try {
       const { error: deleteError } = await supabase.from(table).delete().eq('id', id).select('id').single()
       if (deleteError) throw deleteError
+      removeCachedRow(table, id)
       if (editing === id) reset()
       setMessage('Slettet.'); await report()
     } catch (err) { setError(`Kunne ikke slette: ${err.message}`) }
@@ -55,8 +56,8 @@ function Feedback({ state }) {
   return <>{state.error && <p className="error" role="alert">{state.error}</p>}{state.message && <p className="success" role="status">{state.message}</p>}</>
 }
 
-export function VacationSettings({ vacations, report }) {
-  const state = useOverlayForm('vacations', emptyVacation, report)
+export function VacationSettings({ vacations, report, removeCachedRow }) {
+  const state = useOverlayForm('vacations', emptyVacation, report, removeCachedRow)
   const { form, change } = state
   function record(value) {
     validateRange(value.start_date, value.end_date, true)
@@ -76,8 +77,8 @@ export function VacationSettings({ vacations, report }) {
   </SettingsSection>
 }
 
-export function ActivitySettings({ activities, report }) {
-  const state = useOverlayForm('activities', emptyActivity, report)
+export function ActivitySettings({ activities, report, removeCachedRow }) {
+  const state = useOverlayForm('activities', emptyActivity, report, removeCachedRow)
   const { form, change } = state
   function record(value) {
     if (!value.title.trim()) throw new RangeError('Skriv inn et aktivitetsnavn.')
